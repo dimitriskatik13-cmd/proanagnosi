@@ -7,13 +7,14 @@
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση.
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v2';
+const VERSION = 'proanagnosi-v3';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const NETWORK_WAIT_MS = 4000;
 
 const ASSETS = [
   './',
+  'apple-touch-icon-v2.png',
   'assets/cards/lo-hill.png',
   'assets/cards/na-sailor.png',
   'assets/cards/no-coin.png',
@@ -25,6 +26,9 @@ const ASSETS = [
   'assets/cards/xo-elf.png',
   'assets/cards/zi-scale.png',
   'assets/cards/zo-belt.png',
+  'assets/icons/synoida-32-v2.png',
+  'assets/icons/synoida-192-v2.png',
+  'assets/icons/synoida-512-v2.png',
   'assets/illustrations-200/apron.webp',
   'assets/illustrations-200/arrow.webp',
   'assets/illustrations-200/attic.webp',
@@ -200,8 +204,9 @@ const ASSETS = [
   'data/content.js?v=2026-09-12-cues-illustrations-r7',
   'favicon.png',
   'index.html',
-  'src/app.js?v=20261006-r11',
-  'src/updates.js?v=20261006-r11',
+  'manifest.webmanifest',
+  'src/app.js?v=20261210-r12',
+  'src/updates.js?v=20261210-r12',
   'synoida-logo.png',
 ];
 

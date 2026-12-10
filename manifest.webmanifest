@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Προανάγνωση · ΣΥΝΟΙΔΑ",
+  "short_name": "Προανάγνωση",
+  "lang": "el",
+  "start_url": "./index.html",
+  "scope": "./",
+  "background_color": "#FFFFFF",
+  "theme_color": "#8DC63F",
+  "icons": [
+    {
+      "src": "assets/icons/synoida-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/synoida-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
