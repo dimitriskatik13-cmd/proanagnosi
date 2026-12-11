@@ -21,26 +21,286 @@ let currentWord   = null;
 let currentLength = null;
 let currentMode   = null;
 let selectedCardEl = null;
-let lastWordIdx   = {};
 let greekVoice    = null;
 
-function loadVoices() {
-  const voices = speechSynthesis.getVoices();
-  greekVoice = voices.find(v => /^el(-|_|$)/i.test(v.lang)) || null;
+// =========================================================
+// ΗΧΟΙ ΦΩΝΗΜΑΤΩΝ · ηχογραφημένα WAV (ίδια με το Γράφω γράμματα), όχι TTS:
+// το TTS θα έλεγε το όνομα του γράμματος («βήτα») αντί για τον ήχο /v/.
+// Web Audio (fetch + decode, χωρίς Range requests μέσω service worker) και
+// HTMLAudioElement όπου δεν υπάρχει Web Audio ή σε file://.
+// =========================================================
+const PHONEME_SOUNDS = {
+  "α": "a", "β": "v", "γ": "gh", "δ": "dh", "ε": "e", "ζ": "z", "θ": "th", "ι": "i", "κ": "k", "λ": "l",
+  "μ": "m", "ν": "n", "ο": "o", "π": "p", "ρ": "r", "σ": "s", "τ": "t", "φ": "f", "χ": "kh"
+};
+
+class PhonemeAudio {
+  constructor(basePath) {
+    this.base = basePath;
+    this.ctx = null;
+    this.raw = new Map();       // key → ArrayBuffer (χωρίς decode)
+    this.buffers = new Map();   // key → AudioBuffer
+    this.elements = new Map();  // key → HTMLAudioElement
+    this._fetching = new Map();
+    this._preparing = new Map();
+    this._retry = new Set();
+    this._playRequest = 0;
+    this._source = null;
+    this._activeElement = null;
+    this._resume = null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    // Σε file:// το fetch αποτυγχάνει· το <audio> παίζει κανονικά.
+    this.useWebAudio = typeof Ctx === "function" && location.protocol !== "file:";
+  }
+
+  _url(key) { return `${this.base}${key}.wav`; }
+
+  /** Σύγχρονα μέσα σε χειρονομία χρήστη. Καλύπτει και το "interrupted" του iOS μετά από κλείδωμα οθόνης. */
+  unlock() {
+    if (this.ctx && this.ctx.state === "closed") this.ctx = null;
+    if (this.useWebAudio && !this.ctx) {
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { this.useWebAudio = false; }
+    }
+    if (this.ctx && this.ctx.state !== "running") {
+      try { this._resume = Promise.resolve(this.ctx.resume()).then(() => true, () => false); }
+      catch (e) { this._resume = Promise.resolve(false); }
+    }
+  }
+
+  async _loadRaw(key) {
+    if (this.raw.has(key)) return this.raw.get(key);
+    if (this._fetching.has(key)) return this._fetching.get(key);
+    const pending = (async () => {
+      const res = await fetch(this._url(key), this._retry.has(key) ? { cache: "reload" } : undefined);
+      if (!(res && res.status >= 200 && res.status < 300)) throw new Error(`Audio HTTP ${res && res.status}`);
+      const type = res.headers && res.headers.get("content-type");
+      if (type && type.includes("text/html")) throw new Error("Audio response is HTML");
+      const bytes = await res.arrayBuffer();
+      if (!bytes.byteLength) throw new Error("Audio response is empty");
+      this.raw.set(key, bytes);
+      return bytes;
+    })();
+    this._fetching.set(key, pending);
+    try { return await pending; }
+    catch (error) { this._retry.add(key); throw error; }
+    finally { if (this._fetching.get(key) === pending) this._fetching.delete(key); }
+  }
+
+  _audioElement(key) {
+    if (!this.elements.has(key)) {
+      const a = new Audio(this._url(key));
+      a.preload = "auto";
+      this.elements.set(key, a);
+    }
+    return this.elements.get(key);
+  }
+
+  /** Προθέρμανση: μόνο fetch (από την αποθήκη του service worker), χωρίς AudioContext/decode. */
+  preload(keys) {
+    const unique = [...new Set(keys.filter(Boolean))];
+    return Promise.all(unique.map(async k => {
+      try {
+        if (!this.useWebAudio) { this._audioElement(k); return; }
+        if (this.raw.has(k) || this.buffers.has(k)) return;
+        await this._loadRaw(k);
+      } catch (e) { /* ξαναδοκιμάζεται στο πάτημα */ }
+    }));
+  }
+
+  async _ensure(key) {
+    if (this.buffers.has(key)) return;
+    if (this._preparing.has(key)) return this._preparing.get(key);
+    const pending = (async () => {
+      let bytes;
+      try {
+        bytes = await this._loadRaw(key);
+        // Το decodeAudioData μπορεί να «καταναλώσει» το buffer: ποτέ το αποθηκευμένο.
+        const buf = await this.ctx.decodeAudioData(bytes.slice(0));
+        if (!(buf && buf.duration > 0)) throw new Error("Decoded audio is empty");
+        this.buffers.set(key, buf);
+        this.raw.delete(key);
+        this._retry.delete(key);
+      } catch (error) {
+        if (this.raw.get(key) === bytes) this.raw.delete(key);
+        this._retry.add(key);
+        throw error;
+      }
+    })();
+    this._preparing.set(key, pending);
+    try { return await pending; }
+    finally { if (this._preparing.get(key) === pending) this._preparing.delete(key); }
+  }
+
+  _stopPlayback() {
+    try { if (this._source) this._source.stop(); } catch (e) {}
+    this._source = null;
+    if (this._activeElement) { try { this._activeElement.pause(); } catch (e) {} }
+    this._activeElement = null;
+  }
+
+  /** Ακυρώνει ό,τι παίζει και ό,τι περιμένει ακόμη decode. */
+  stop() {
+    this._playRequest++;
+    this._stopPlayback();
+  }
+
+  async _playElement(key, request) {
+    const element = this._audioElement(key);
+    this._activeElement = element;
+    try {
+      element.currentTime = 0;
+      await element.play();
+      return request === this._playRequest;
+    } catch (e) {
+      if (this.elements.get(key) === element) this.elements.delete(key);
+      if (this._activeElement === element) this._activeElement = null;
+      throw e;
+    }
+  }
+
+  /** true = ξεκίνησε· false = απέτυχε ή το αντικατέστησε νεότερο πάτημα. Ποτέ TTS ως εφεδρεία. */
+  async play(key) {
+    const request = ++this._playRequest;
+    this._stopPlayback();
+    this.unlock(); // σύγχρονα, μέσα στη χειρονομία
+    try {
+      if (!this.useWebAudio || !this.ctx) return await this._playElement(key, request);
+      try {
+        await this._ensure(key);
+      } catch (e) {
+        if (request !== this._playRequest) return false;
+        console.warn("phoneme decode failed, trying <audio>:", key, e);
+        return await this._playElement(key, request);
+      }
+      if (request !== this._playRequest) return false;
+      if (this.ctx.state !== "running" && this._resume && !(await this._resume)) return false;
+      if (request !== this._playRequest) return false;
+      const buf = this.buffers.get(key);
+      if (!buf) return false;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = this.ctx.createGain();
+      // Τα αρχεία έχουν ήδη ομαλά άκρα: μόνο 2/4 ms προστασία από clicks, ώστε
+      // να μένει άθικτη η αρχή των σύντομων κλειστών (κ, π, τ).
+      const t0 = this.ctx.currentTime, dur = buf.duration;
+      const atk = 0.002, rel = Math.min(0.004, dur * 0.1);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(1.0, t0 + atk);
+      gain.gain.setValueAtTime(1.0, t0 + Math.max(atk, dur - rel));
+      gain.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(gain).connect(this.ctx.destination);
+      src.start(0);
+      this._source = src;
+      src.onended = () => { if (this._source === src) this._source = null; };
+      return true;
+    } catch (e) {
+      console.warn("phoneme play failed:", key, e);
+      return false;
+    }
+  }
 }
-if (typeof speechSynthesis !== "undefined") {
+const phonemeAudio = new PhonemeAudio("assets/sounds/");
+
+// =========================================================
+// ΕΛΛΗΝΙΚΗ ΦΩΝΗ TTS · χωρίς ψευδή συναγερμό σε iPad Safari
+// =========================================================
+// "loading": getVoices() κενό (συχνό στο Safari ενώ το el-GR παίζει) → καμία προειδοποίηση.
+// "missing": μη κενή λίστα χωρίς el και επιβεβαίωση μετά από 1,5 s, ή σφάλμα γλώσσας/φωνής στην εκφώνηση.
+const HAS_TTS = "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function";
+let voiceState = HAS_TTS ? "loading" : "unsupported";
+let voiceRecheckTimer = null;
+
+function findGreekVoice() {
+  let voices = [];
+  try { voices = speechSynthesis.getVoices() || []; } catch (e) {}
+  const greek = voices.filter(v => /^el(-|_|$)/i.test(v.lang));
+  return { count: voices.length, voice: greek.find(v => v.localService) || greek[0] || null };
+}
+
+function loadVoices() {
+  if (!HAS_TTS) return;
+  const found = findGreekVoice();
+  greekVoice = found.voice;
+  if (greekVoice) {
+    clearTimeout(voiceRecheckTimer);
+    voiceRecheckTimer = null;
+    setVoiceState("ready");
+  } else if (found.count > 0 && voiceState !== "missing" && !voiceRecheckTimer) {
+    voiceRecheckTimer = setTimeout(() => {
+      voiceRecheckTimer = null;
+      const again = findGreekVoice();
+      greekVoice = again.voice;
+      if (greekVoice) setVoiceState("ready");
+      else if (again.count > 0) setVoiceState("missing");
+    }, 1500);
+  }
+}
+
+function setVoiceState(state) {
+  voiceState = state;
+  renderVoiceWarn();
+}
+
+const VOICE_TEXT = {
+  missing: "Δεν βρέθηκε ελληνική φωνή στη συσκευή",
+  unsupported: "Η συσκευή δεν υποστηρίζει εκφώνηση"
+};
+function voiceProblem() { return voiceState === "missing" || voiceState === "unsupported"; }
+
+function renderVoiceWarn() {
+  const el = document.getElementById("voice-warn");
+  if (!el) return;
+  el.hidden = !voiceProblem();
+  el.textContent = voiceState === "unsupported"
+    ? "Η συσκευή δεν υποστηρίζει εκφώνηση λέξεων. Οι ήχοι των φωνημάτων λειτουργούν κανονικά."
+    : "Δεν βρέθηκε ελληνική φωνή στη συσκευή, οπότε οι λέξεις μπορεί να μην ακούγονται σωστά. Πρόσθεσε ελληνική φωνή από τις ρυθμίσεις της συσκευής.";
+}
+
+if (HAS_TTS) {
   speechSynthesis.onvoiceschanged = loadVoices;
   loadVoices();
 }
 
 function speak(text) {
-  if (!("speechSynthesis" in window)) return;
+  phonemeAudio.stop();
+  if (!HAS_TTS) return;
+  if (!greekVoice) loadVoices();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "el-GR";
   if (greekVoice) u.voice = greekVoice;
   u.rate = 0.85;
+  u.onerror = e => {
+    if (e && (e.error === "language-unavailable" || e.error === "voice-unavailable")) setVoiceState("missing");
+  };
   speechSynthesis.speak(u);
+}
+
+// Σύντομο μήνυμα στη γραμμή κατάστασης όταν πατηθεί «Άκουσε» χωρίς ελληνική φωνή· ποτέ alert().
+let voiceNoticeTimer = null;
+let voiceNoticeEl = null;
+function showVoiceNotice(el) {
+  clearVoiceNotice();
+  voiceNoticeEl = el;
+  el.dataset.prev = el.textContent;
+  el.textContent = VOICE_TEXT[voiceState];
+  voiceNoticeTimer = setTimeout(clearVoiceNotice, 3500);
+}
+function clearVoiceNotice() {
+  clearTimeout(voiceNoticeTimer);
+  voiceNoticeTimer = null;
+  const el = voiceNoticeEl;
+  voiceNoticeEl = null;
+  if (!el) return;
+  if (Object.values(VOICE_TEXT).includes(el.textContent)) el.textContent = el.dataset.prev || "";
+  delete el.dataset.prev;
+}
+function speakTarget(noticeEl) {
+  if (!currentWord) return;
+  closePeek();
+  if (voiceProblem()) showVoiceNotice(noticeEl);
+  speak(currentWord.text);
 }
 
 let autoNextTimer = null;
@@ -88,6 +348,23 @@ function accentSyllable(t) {
 
 function speakSyllable(t) {
   speak(accentSyllable(t));
+}
+
+// Φώνημα κάρτας: τα 19 από WAV, το «ου» ως τονισμένο «ού» από TTS. Κανένα όνομα γράμματος.
+function speakPhoneme(id) {
+  if (!settings.phonemeAudio) return;
+  const key = PHONEME_SOUNDS[id];
+  if (key) {
+    if (HAS_TTS) speechSynthesis.cancel();
+    phonemeAudio.play(key);
+  } else if (id === "ου") {
+    speakSyllable("ου");
+  }
+}
+
+function preloadPhonemes(ids) {
+  if (!settings.phonemeAudio) return;
+  phonemeAudio.preload(ids.map(id => PHONEME_SOUNDS[id]));
 }
 
 function shuffle(arr) {
@@ -160,20 +437,47 @@ $$("#mode-choices .choice-btn").forEach(b => {
 // SETTINGS  (⚙️ — persisted in localStorage)
 // =========================================================
 const SETTINGS_KEY = "proanagnosi_settings";
-const settings = { extra: "auto", pseudo: { A: false, B: false, C: false, D: false } };
+const MODE_KEYS = ["A", "B", "C", "D"];
+const DEFAULT_SETTINGS = { extra: "auto", pseudo: { A: false, B: false, C: false, D: false }, phonemeAudio: true };
+const settings = { extra: DEFAULT_SETTINGS.extra, pseudo: { ...DEFAULT_SETTINGS.pseudo }, phonemeAudio: DEFAULT_SETTINGS.phonemeAudio };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch (e) {}
 // Παλιά μορφή (ενιαίος διακόπτης πέμπτης δραστηριότητας) δεν χρησιμοποιείται πλέον.
 delete settings.pseudowords;
 if (!settings.pseudo || typeof settings.pseudo !== "object") settings.pseudo = {};
-for (const m of ["A", "B", "C", "D"]) settings.pseudo[m] = settings.pseudo[m] === true;
+for (const m of MODE_KEYS) settings.pseudo[m] = settings.pseudo[m] === true;
+// Παλιές αποθηκευμένες ρυθμίσεις (πριν την r15) δεν έχουν phonemeAudio: προεπιλογή ενεργό.
+settings.phonemeAudio = settings.phonemeAudio !== false;
 function isPseudo(mode = currentMode) { return !!settings.pseudo[mode]; }
 
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
 }
 
+function isDefaultSettings() {
+  return String(settings.extra) === DEFAULT_SETTINGS.extra
+    && MODE_KEYS.every(m => settings.pseudo[m] === DEFAULT_SETTINGS.pseudo[m])
+    && settings.phonemeAudio === DEFAULT_SETTINGS.phonemeAudio;
+}
+
+function updateResetBtn() {
+  $("#reset-settings").disabled = isDefaultSettings();
+}
+
+// Ένδειξη ψευδολέξεων: στα κουμπιά της Αρχικής ανά δραστηριότητα και στην κεφαλίδα της άσκησης.
+function renderPseudoBadges() {
+  $$("#mode-choices [data-mode]").forEach(b => {
+    const tag = b.querySelector(".pseudo-tag");
+    if (tag) tag.hidden = !isPseudo(b.dataset.mode);
+  });
+  const inExercise = !!currentMode && isPseudo();
+  $("#pseudo-badge-a").hidden = !inExercise;
+  $("#pseudo-badge-b").hidden = !inExercise;
+}
+
 function applySettings() {
   updateStartBtn();
+  renderPseudoBadges();
+  renderVoiceWarn();
 }
 
 function closeSettings() {
@@ -212,10 +516,18 @@ function renderExtraChoices() {
     : `Σταθερά ${settings.extra} επιπλέον κάρτες σε κάθε λέξη.`;
 }
 
-function openSettings() {
+function syncSettingsUI() {
   $("#toggle-pseudo").checked = isPseudo();
   $("#pseudo-activity").textContent = MODE_NAMES[currentMode] || "";
+  $("#toggle-phoneme-audio").checked = settings.phonemeAudio;
   renderExtraChoices();
+  renderVoiceWarn();
+  updateResetBtn();
+}
+
+function openSettings() {
+  closePeek();
+  syncSettingsUI();
   $("#settings-modal").hidden = false;
   $("#settings-close").focus({ preventScroll: true });
 }
@@ -229,21 +541,53 @@ $("#extra-choices").addEventListener("click", e => {
   settings.extra = b.dataset.extra;
   saveSettings();
   renderExtraChoices();
+  updateResetBtn();
   refreshPaletteIfPlaying();
 });
 $("#settings-modal").addEventListener("click", e => {
   if (e.target === $("#settings-modal")) closeSettings();
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && !$("#settings-modal").hidden) closeSettings();
+  if (e.key !== "Escape") return;
+  closePeek();
+  if (!$("#settings-modal").hidden) closeSettings();
 });
 $("#toggle-pseudo").addEventListener("change", e => {
   if (!currentMode) return;
   settings.pseudo[currentMode] = e.target.checked;
   saveSettings();
-  // Αλλάζει ο τύπος λέξης, άρα ξεκινά αμέσως νέα λέξη του νέου τύπου.
+  updateResetBtn();
+  // Αλλάζει ο τύπος λέξης, άρα ξεκινά αμέσως νέα λέξη του νέου τύπου (και ανανεώνεται η ένδειξη).
   startRound(currentLength, currentMode);
 });
+$("#toggle-phoneme-audio").addEventListener("change", e => {
+  settings.phonemeAudio = e.target.checked;
+  saveSettings();
+  updateResetBtn();
+  if (settings.phonemeAudio) preloadVisiblePhonemes();
+  else phonemeAudio.stop();
+  syncReadAudioUI();
+});
+
+// Επαναφορά όλων των ρυθμίσεων (όλες οι δραστηριότητες). Το συρτάρι μένει ανοιχτό για επιβεβαίωση.
+function resetSettings() {
+  const playing = !!currentMode && $("#screen-home").hidden;
+  const prevPseudo = isPseudo();
+  const prevExtra = String(settings.extra);
+  const prevAudio = settings.phonemeAudio;
+  settings.extra = DEFAULT_SETTINGS.extra;
+  settings.pseudo = { ...DEFAULT_SETTINGS.pseudo };
+  settings.phonemeAudio = DEFAULT_SETTINGS.phonemeAudio;
+  saveSettings();
+  syncSettingsUI();
+  renderPseudoBadges();
+  $("#settings-close").focus({ preventScroll: true });
+  if (!playing) return;
+  if (prevPseudo !== isPseudo()) { startRound(currentLength, currentMode); return; }
+  if (prevExtra !== settings.extra) refreshPaletteIfPlaying();
+  if (prevAudio !== settings.phonemeAudio) { preloadVisiblePhonemes(); syncReadAudioUI(); }
+}
+$("#reset-settings").addEventListener("click", resetSettings);
 applySettings();
 
 function updateStartBtn() {
@@ -252,6 +596,8 @@ function updateStartBtn() {
 
 $("#start-btn").addEventListener("click", () => {
   if (!selected.length || !selected.mode) return;
+  // Ξεκλείδωμα ήχου μέσα στη χειρονομία (iPad Safari), πριν από τα πατήματα στις κάρτες φωνημάτων.
+  if (isPhonemeMode(selected.mode) && settings.phonemeAudio) phonemeAudio.unlock();
   startRound(selected.length, selected.mode);
 });
 
@@ -267,25 +613,28 @@ function goHome() {
   clearAutoNext();
   if (typeof reward !== "undefined") reward.cancel();
   cancelDrag();
-  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  closePeek();
+  clearVoiceNotice();
+  phonemeAudio.stop();
+  if (HAS_TTS) speechSynthesis.cancel();
+  renderPseudoBadges();
   $("#screen-home").hidden    = false;
   $("#screen-mode-a").hidden  = true;
   $("#screen-mode-b").hidden  = true;
 }
 
 // =========================================================
-// ΨΕΥΔΟΛΕΞΕΙΣ · εγκεκριμένη τράπεζα (data/content.json), «σακούλα» ανά δραστηριότητα και μήκος
+// ΛΕΞΕΙΣ ΚΑΙ ΨΕΥΔΟΛΕΞΕΙΣ · «σακούλα» ανά δραστηριότητα και μήκος
 // =========================================================
-// Καμία ψευδολέξη δεν επαναλαμβάνεται πριν εμφανιστούν όλες του μήκους. Στο νέο ανακάτεμα
-// η πρώτη δεν είναι ποτέ η τελευταία του προηγούμενου κύκλου.
+// Καμία λέξη δεν επαναλαμβάνεται πριν εμφανιστούν όλες του μήκους. Στο νέο ανακάτεμα
+// η πρώτη δεν είναι ποτέ η τελευταία του προηγούμενου κύκλου. Χωριστές σακούλες για
+// πραγματικές λέξεις και ψευδολέξεις, ώστε η εναλλαγή να μη μηδενίζει τον κύκλο.
+const wordBags = {};
 const pseudoBags = {};
 
-function nextPseudoWord(mode, len) {
-  const bank = PSEUDO_BANK[getMode(mode).unit === "phoneme" ? "phonemes" : "syllables"];
-  const list = (bank && bank[len]) || [];
-  if (!list.length) return null;
-  const key = mode + "_" + len;
-  const state = pseudoBags[key] || (pseudoBags[key] = { bag: [], last: null });
+function nextFromBag(bags, key, list) {
+  if (!list || !list.length) return null;
+  const state = bags[key] || (bags[key] = { bag: [], last: null });
   if (!state.bag.length) {
     const bag = shuffle(list.map((_, i) => i));
     const next = bag.length - 1; // pop() παίρνει από το τέλος
@@ -299,6 +648,11 @@ function nextPseudoWord(mode, len) {
   return list[state.last];
 }
 
+function pseudoList(mode, len) {
+  const bank = PSEUDO_BANK[getMode(mode).unit === "phoneme" ? "phonemes" : "syllables"];
+  return (bank && bank[len]) || [];
+}
+
 // =========================================================
 // ROUND
 // =========================================================
@@ -306,39 +660,71 @@ function startRound(len, mode) {
   clearAutoNext();
   if (typeof reward !== "undefined" && reward.phase !== "idle") reward.cancel();
   cancelDrag();
+  closePeek();
+  clearVoiceNotice();
+  phonemeAudio.stop();
   const config = getMode(mode);
-  let word;
-  if (isPseudo(mode)) {
-    word = nextPseudoWord(mode, len);
-    if (!word) {
-      alert("Δεν υπάρχουν ακόμη ψευδολέξεις για αυτό το μήκος.");
-      return;
-    }
-  } else {
-    const candidates = config.bank[len];
-    if (!candidates || candidates.length === 0) {
-      alert("Δεν υπάρχουν ακόμη λέξεις για αυτό το μήκος.");
-      return;
-    }
-    const key = mode + "_" + len;
-    let idx;
-    if (candidates.length === 1) {
-      idx = 0;
-    } else {
-      do {
-        idx = Math.floor(Math.random() * candidates.length);
-      } while (idx === lastWordIdx[key]);
-    }
-    lastWordIdx[key] = idx;
-    word = candidates[idx];
+  const key = mode + "_" + len;
+  const pseudo = isPseudo(mode);
+  const word = pseudo
+    ? nextFromBag(pseudoBags, key, pseudoList(mode, len))
+    : nextFromBag(wordBags, key, config.bank[len]);
+  if (!word) {
+    alert(pseudo ? "Δεν υπάρχουν ακόμη ψευδολέξεις για αυτό το μήκος." : "Δεν υπάρχουν ακόμη λέξεις για αυτό το μήκος.");
+    return;
   }
   currentLength = len;
   currentMode   = mode;
   currentWord   = word;
+  renderPseudoBadges();
 
   if (config.kind === "build") renderBuild();
   else                          renderRead();
 }
+
+// =========================================================
+// ΛΕΞΗ-ΣΤΟΧΟΣ ΓΙΑ ΤΟΝ ΘΕΡΑΠΕΥΤΗ (👁) · μόνο στη σύνθεση, ανοίγει για 2,5 s
+// =========================================================
+// Κλείνει αμέσως με 2ο πάτημα και με κάθε άλλη αλληλεπίδραση (κάρτα, θέση, κουμπιά,
+// Escape, απόκρυψη σελίδας, επιβράβευση), ώστε να μη μείνει ορατή στο παιδί.
+const PEEK_MS = 2500;
+let peekTimer = null;
+
+function openPeek() {
+  if (!currentWord || celebrating) return;
+  const pop = $("#peek-word");
+  pop.textContent = currentWord.text;
+  pop.style.setProperty("--peek-shift", "0px");
+  pop.hidden = false;
+  // Μένει μέσα στο πλάτος της οθόνης σε κάθε διάταξη (iPad portrait, κινητό).
+  const r = pop.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  let shift = 0;
+  if (r.right > vw - 8) shift = vw - 8 - r.right;
+  if (r.left + shift < 8) shift = 8 - r.left;
+  pop.style.setProperty("--peek-shift", shift + "px");
+  $("#peek-a").setAttribute("aria-expanded", "true");
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(closePeek, PEEK_MS);
+}
+
+function closePeek() {
+  clearTimeout(peekTimer);
+  peekTimer = null;
+  const pop = document.getElementById("peek-word");
+  if (!pop || pop.hidden) return;
+  pop.hidden = true;
+  pop.textContent = "";
+  $("#peek-a").setAttribute("aria-expanded", "false");
+}
+
+$("#peek-a").addEventListener("click", () => {
+  if ($("#peek-word").hidden) openPeek();
+  else closePeek();
+});
+document.addEventListener("pointerdown", e => {
+  if (!$("#peek-word").hidden && !(e.target.closest && e.target.closest(".peek-wrap"))) closePeek();
+}, true);
 
 // =========================================================
 // MODES A/C: Build the word
@@ -412,6 +798,16 @@ function buildPalette(keepPlaced) {
   palEl.innerHTML = "";
   palette.forEach((id, i) => palEl.appendChild(makeCard(id, i)));
   selectedCardEl = null;
+  if (phonemeMode) preloadPhonemes(palette);
+}
+
+// Προφόρτωση (μόνο fetch) των φωνημάτων που φαίνονται στην οθόνη, όταν ανοίγει ο ήχος.
+function preloadVisiblePhonemes() {
+  if (!currentMode || !isPhonemeMode() || $("#screen-home").hidden === false) return;
+  const ids = $("#screen-mode-a").hidden
+    ? getTargetParts()
+    : $$("#palette-a .card, #slots-a .card").map(c => c.dataset.id);
+  preloadPhonemes(ids);
 }
 
 // Αλλαγή «Επιπλέον κάρτες» ενώ παίζεται λέξη: η παλέτα ανανεώνεται αμέσως, οι τοποθετημένες κάρτες μένουν.
@@ -421,7 +817,7 @@ function refreshPaletteIfPlaying() {
   buildPalette(true);
 }
 
-$("#listen-a").addEventListener("click", () => speak(currentWord.text));
+$("#listen-a").addEventListener("click", () => speakTarget($("#feedback-a")));
 
 function cardVisualHTML(s) {
   // Οι κάρτες δείχνουν την έκδοση 200 px (εμφάνιση 58–76 px, οθόνες retina). Τα 640 px παραμένουν πηγή του content.
@@ -475,6 +871,7 @@ function onPointerDown(e) {
   const card = e.currentTarget;
   if (drag) return; // ignore secondary pointers
   e.preventDefault();
+  if (isPhonemeMode() && settings.phonemeAudio) phonemeAudio.unlock();
   const rect = card.getBoundingClientRect();
   drag = {
     card,
@@ -587,6 +984,7 @@ function onPointerUp(e) {
 
 function handleTap(card) {
   if (celebrating) return;
+  closePeek();
   if (card.parentElement && card.parentElement.classList.contains("slot")) {
     const slot = card.parentElement;
     $("#palette-a").appendChild(card);
@@ -600,18 +998,19 @@ function handleTap(card) {
     if (selectedCardEl) selectedCardEl.classList.remove("selected");
     card.classList.add("selected");
     selectedCardEl = card;
-    // Στις συλλαβές η κάρτα "μιλάει" όταν επιλέγεται· στα φωνήματα όχι
-    // (το TTS θα έλεγε το όνομα του γράμματος, π.χ. "βήτα").
-    if (!isPhonemeMode()) {
-      const s = getCurrentDict()[card.dataset.id];
-      if (s) speakSyllable(s.text);
-    }
+    // Η κάρτα "μιλάει" όταν επιλέγεται: η συλλαβή με TTS, το φώνημα από ηχογράφηση
+    // (ποτέ TTS για σύμφωνο: θα έλεγε το όνομα του γράμματος, π.χ. "βήτα").
+    const s = getCurrentDict()[card.dataset.id];
+    if (!s) return;
+    if (isPhonemeMode()) speakPhoneme(card.dataset.id);
+    else speakSyllable(s.text);
   }
 }
 
 // Tap-to-place (fallback) — clicking an empty slot with a card selected
 $("#slots-a").addEventListener("click", (e) => {
   if (celebrating) return;
+  closePeek();
   const slot = e.target.closest(".slot");
   if (!slot) return;
   if (slot.classList.contains("filled")) return;
@@ -638,6 +1037,7 @@ const reward = new Reward({
   onHold: () => $("#check-btn").classList.add("holding"),
   onCancelHold: () => $("#check-btn").classList.remove("holding"),
   onCelebrate: () => {
+    closePeek();
     const slots  = $$("#slots-a .slot");
     const target = getTargetParts();
     let allCorrect = true;
@@ -657,7 +1057,9 @@ const reward = new Reward({
     }
     celebrating = true;
     cancelDrag();
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    clearVoiceNotice();
+    phonemeAudio.stop();
+    if (HAS_TTS) speechSynthesis.cancel();
     closeSettings();
     $("#screen-mode-a").classList.add("is-celebrating");
     buildButtons().forEach(b => b.disabled = true);
@@ -690,7 +1092,12 @@ document.addEventListener("pointermove", e => {
 });
 correct.addEventListener("keydown", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (!e.repeat) reward.start({ kind: "keyboard", key: e.key }); });
 correct.addEventListener("keyup", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (reward.input?.key === e.key) reward.cancelHold(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden) reward.cancel(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  reward.cancel();
+  closePeek();
+  phonemeAudio.stop();
+});
 
 // =========================================================
 // MODES B/D: Read the word
@@ -715,24 +1122,49 @@ function renderRead() {
     const s = dict[id];
     const c = document.createElement("div");
     c.className = "card read-card";
+    c.dataset.id = id;
+    c.dataset.text = s.text;
     c.innerHTML = `${cardVisualHTML(s)}<span class="text">${s.text}</span>`;
-    if (!phonemeMode) {
-      c.classList.add("tappable");
-      c.tabIndex = 0;
-      c.setAttribute("role", "button");
-      c.setAttribute("aria-label", `Άκουσε: ${s.text}`);
-      const sayIt = () => speakSyllable(s.text);
-      c.addEventListener("click", sayIt);
-      c.addEventListener("keydown", e => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          sayIt();
-        }
-      });
-    }
+    // Πάντα με listener· το αν «μιλάει» το ορίζει το syncReadAudioUI (διακόπτης «Ήχος φωνημάτων»).
+    const sayIt = () => {
+      if (!c.classList.contains("tappable")) return;
+      if (!phonemeMode) { speakSyllable(s.text); return; }
+      phonemeAudio.unlock();
+      speakPhoneme(id);
+    };
+    c.addEventListener("click", sayIt);
+    c.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        sayIt();
+      }
+    });
     row.appendChild(c);
   });
-  $("#hint-b").textContent = phonemeMode ? "" : "Πάτησε μια συλλαβή για να την ακούσεις";
+  syncReadAudioUI();
+  if (phonemeMode) preloadPhonemes(getTargetParts());
 }
 
-$("#listen-b").addEventListener("click", () => speak(currentWord.text));
+// Συλλαβές: πάντα πατήσιμες. Φωνήματα: μόνο με «Ήχος φωνημάτων» ενεργό. Χωρίς αλλαγή λέξης.
+function syncReadAudioUI() {
+  if (!currentMode || $("#screen-mode-b").hidden) return;
+  const phonemeMode = isPhonemeMode();
+  const tappable = !phonemeMode || settings.phonemeAudio;
+  $$("#read-row .read-card").forEach(c => {
+    c.classList.toggle("tappable", tappable);
+    if (tappable) {
+      c.tabIndex = 0;
+      c.setAttribute("role", "button");
+      c.setAttribute("aria-label", `Άκουσε: ${c.dataset.text}`);
+    } else {
+      c.removeAttribute("tabindex");
+      c.removeAttribute("role");
+      c.removeAttribute("aria-label");
+    }
+  });
+  $("#hint-b").textContent = !phonemeMode
+    ? "Πάτησε μια συλλαβή για να την ακούσεις"
+    : settings.phonemeAudio ? "Πάτησε ένα φώνημα για να το ακούσεις" : "";
+}
+
+$("#listen-b").addEventListener("click", () => speakTarget($("#hint-b")));

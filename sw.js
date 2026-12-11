@@ -1,13 +1,13 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Service worker — offline λειτουργία και ενημερώσεις για το «Προανάγνωση».
    Στην εγκατάσταση αποθηκεύει τη σελίδα, τον κώδικα, τα δεδομένα και όλες τις
-   εικόνες (2,8 MB). Οι γραμματοσειρές Google έρχονται από το δίκτυο, με
+   εικόνες (2,8 MB) και τους 19 ήχους φωνημάτων (0,6 MB). Οι γραμματοσειρές Google έρχονται από το δίκτυο, με
    εφεδρικές του συστήματος όταν δεν υπάρχει σύνδεση. Η σελίδα ζητείται πρώτα από το δίκτυο, ώστε μια
    νέα έκδοση να φαίνεται αμέσως, και από την αποθήκη όταν δεν υπάρχει σύνδεση.
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση.
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v5';
+const VERSION = 'proanagnosi-v6';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const NETWORK_WAIT_MS = 4000;
@@ -201,11 +201,30 @@ const ASSETS = [
   'assets/illustrations/wood.webp',
   'assets/illustrations/work.webp',
   'assets/illustrations/zebra.webp',
+  'assets/sounds/a.wav',
+  'assets/sounds/dh.wav',
+  'assets/sounds/e.wav',
+  'assets/sounds/f.wav',
+  'assets/sounds/gh.wav',
+  'assets/sounds/i.wav',
+  'assets/sounds/k.wav',
+  'assets/sounds/kh.wav',
+  'assets/sounds/l.wav',
+  'assets/sounds/m.wav',
+  'assets/sounds/n.wav',
+  'assets/sounds/o.wav',
+  'assets/sounds/p.wav',
+  'assets/sounds/r.wav',
+  'assets/sounds/s.wav',
+  'assets/sounds/t.wav',
+  'assets/sounds/th.wav',
+  'assets/sounds/v.wav',
+  'assets/sounds/z.wav',
   'data/content.js?v=2026-12-10-pseudowords-r13',
   'favicon.png',
   'index.html',
   'manifest.webmanifest',
-  'src/app.js?v=20261210-r13',
+  'src/app.js?v=20261211-r15',
   'src/updates.js?v=20261210-r13',
   'synoida-logo.png',
 ];

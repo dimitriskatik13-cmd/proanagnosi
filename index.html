@@ -648,6 +648,59 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
   .card .card-img { width: calc(var(--cw) * .73); height: calc(var(--cw) * .73); }
   .card .text { font-size: calc(var(--cw) * .23); }
 }}
+/* ==== r15 · Πακέτο Β: ένδειξη ψευδολέξεων, λέξη-στόχος για τον θεραπευτή, ήχος φωνημάτων, επαναφορά ρυθμίσεων ====
+   Κανένα στοιχείο δεν προσθέτει ύψος: τα --fixed 281px / 251px μένουν έγκυρα. */
+.pseudo-tag[hidden], .pseudo-badge[hidden], .peek-popover[hidden], .voice-warn[hidden] { display: none; }
+/* Αρχική: ετικέτα πάνω στο περίγραμμα κάθε κουμπιού δραστηριότητας (μέσα στο κενό 12px του grid). */
+#mode-choices .choice-btn { position: relative; }
+.pseudo-tag, .pseudo-badge {
+  border-radius: 999px; background: #FFF4E6; color: #B45309; border: 1.5px solid var(--orange);
+  font-weight: 700; white-space: nowrap; letter-spacing: .03em; pointer-events: none;
+}
+.pseudo-tag { position: absolute; top: -9px; right: 10px; height: 18px; padding: 0 7px; font-size: 10px; line-height: 15px; }
+/* Άσκηση: μέσα στην .app-header, δίπλα στο brand (0 px επιπλέον ύψος, 0 px από την .top-bar). */
+.pseudo-badge { margin-left: auto; margin-right: 10px; padding: 4px 12px; font-size: 12px; flex-shrink: 0; }
+/* Κουμπί λέξης-στόχου: ήσυχο, για τον θεραπευτή· το popover δεν δέχεται πατήματα και δεν κόβεται. */
+.peek-wrap { position: relative; display: inline-flex; flex: none; }
+.peek-btn {
+  font-family: inherit; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0; border-radius: 12px; cursor: pointer;
+  background: var(--bg-soft); color: var(--grey); border: 1.5px solid var(--line); box-shadow: none;
+}
+.peek-btn .icon { width: 20px; height: 20px; opacity: .7; }
+.peek-btn[aria-expanded="true"] { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+.peek-btn[aria-expanded="true"] .icon { opacity: 1; }
+.peek-btn:disabled { opacity: .45; cursor: default; }
+.peek-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.peek-popover {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(calc(-50% + var(--peek-shift, 0px)));
+  z-index: 30; background: #fff; color: var(--grey); border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 6px 14px; font-size: 17px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(88,89,91,.16); pointer-events: none;
+}
+/* Συρτάρι: προειδοποίηση φωνής και επαναφορά στο τέλος, μακριά από το «Έτοιμο». */
+.voice-warn { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--orange-soft); border: 1px solid #F7941D66; color: #8A4B08; font-size: 13px; line-height: 1.4; }
+.drawer-reset { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.reset-settings-btn {
+  font-family: inherit; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--grey);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.reset-settings-btn:disabled { opacity: .45; cursor: default; }
+.reset-settings-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+/* iPad portrait (768px): με το 👁 η πρώτη γραμμή της .top-bar θα ήταν 745px σε 724px καθαρό πλάτος.
+   Μικρότερα κενά και οριζόντιο padding 14px (όπως στο κινητό) → ~700px, χωρίς αναδίπλωση. */
+@media (max-width: 899px) {
+  .top-bar { column-gap: 10px; }
+  .top-end { gap: 10px; }
+  .top-bar .back-btn, .top-bar .settings-btn, .top-bar .new-word-btn, .top-bar .listen-btn, .top-bar .check-btn { padding-left: 14px; padding-right: 14px; }
+}
+/* Κινητό: η κεφαλίδα δεν έχει ελεύθερο πλάτος (λογότυπο 168px + brand 159px σε 362px).
+   Η ένδειξη κάθεται πάνω στη διαχωριστική γραμμή, κάτω από το brand, χωρίς να πιάνει χώρο. */
+@media (max-width: 600px) {
+  .app-header { position: relative; }
+  .pseudo-badge { position: absolute; right: 0; bottom: -9px; margin: 0; padding: 0 8px; font-size: 10.5px; line-height: 15px; }
+}
 </style>
 </head>
 <body>
@@ -657,6 +710,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
 <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
 <symbol id="ic-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 </svg>
 <div class="app-shell">
 
@@ -676,10 +730,10 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 
   <div class="section-label">Διάλεξε τρόπο</div>
   <div class="choice-row mode-grid" id="mode-choices">
-    <button class="choice-btn" data-mode="A">🧩 Φτιάξε τη λέξη</button>
-    <button class="choice-btn" data-mode="C">🔤 Φτιάξε με φωνήματα</button>
-    <button class="choice-btn" data-mode="B">📖 Διάβασε τη λέξη</button>
-    <button class="choice-btn" data-mode="D">🔎 Διάβασε με φωνήματα</button>
+    <button class="choice-btn" data-mode="A">🧩 Φτιάξε τη λέξη<span class="pseudo-tag" hidden>Ψευδολέξεις</span></button>
+    <button class="choice-btn" data-mode="C">🔤 Φτιάξε με φωνήματα<span class="pseudo-tag" hidden>Ψευδολέξεις</span></button>
+    <button class="choice-btn" data-mode="B">📖 Διάβασε τη λέξη<span class="pseudo-tag" hidden>Ψευδολέξεις</span></button>
+    <button class="choice-btn" data-mode="D">🔎 Διάβασε με φωνήματα<span class="pseudo-tag" hidden>Ψευδολέξεις</span></button>
   </div>
 
   <div class="section-label" id="length-label">Πόσες συλλαβές</div>
@@ -692,6 +746,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 <div id="screen-mode-a" class="screen" hidden>
   <div class="app-header">
     <img src="synoida-logo.png" alt="σύνοιδα" class="logo">
+    <span class="pseudo-badge" id="pseudo-badge-a" hidden>Ψευδολέξεις</span>
     <div class="brand">
       <span class="name">Σύνοιδα</span>
       <span class="label">Κέντρα Ειδικών Θεραπειών</span>
@@ -706,6 +761,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
     </div>
     <h2 id="build-heading">Άκουσε τη λέξη και βάλε τις συλλαβές στη σειρά</h2>
     <div class="top-end">
+      <span class="peek-wrap"><button class="peek-btn" id="peek-a" type="button" aria-label="Λέξη-στόχος (για τον θεραπευτή)" aria-expanded="false" aria-controls="peek-word" title="Λέξη-στόχος"><svg class="icon" aria-hidden="true"><use href="#ic-eye"/></svg></button><span class="peek-popover" id="peek-word" role="status" aria-live="polite" hidden></span></span>
       <button class="listen-btn" id="listen-a">🔊 Άκουσε</button>
       <button class="check-btn correct" id="check-btn" disabled title="Κράτησε συνεχόμενα για 1 δευτερόλεπτο"><span class="hold-fill" aria-hidden="true"></span><span class="correct-label"><svg class="icon" aria-hidden="true"><use href="#ic-check"/></svg>Σωστό!</span></button>
     </div>
@@ -719,6 +775,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 <div id="screen-mode-b" class="screen" hidden>
   <div class="app-header">
     <img src="synoida-logo.png" alt="σύνοιδα" class="logo">
+    <span class="pseudo-badge" id="pseudo-badge-b" hidden>Ψευδολέξεις</span>
     <div class="brand">
       <span class="name">Σύνοιδα</span>
       <span class="label">Κέντρα Ειδικών Θεραπειών</span>
@@ -769,6 +826,18 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
         </span>
         <input type="checkbox" id="toggle-pseudo" class="switch">
       </label>
+      <p class="drawer-sec">Ήχος</p>
+      <label class="setting-row">
+        <span>
+          <strong>Ήχος φωνημάτων</strong>
+          <small>Ακούγεται το φώνημα όταν πατάς κάρτα στο «Φτιάξε με φωνήματα» και «Διάβασε με φωνήματα».</small>
+        </span>
+        <input type="checkbox" id="toggle-phoneme-audio" class="switch">
+      </label>
+      <p class="voice-warn" id="voice-warn" role="status" hidden></p>
+      <div class="drawer-reset">
+        <button class="reset-settings-btn" id="reset-settings" type="button"><svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg>Επαναφορά ρυθμίσεων</button>
+      </div>
     </div>
     <div class="drawer-foot">
       <span class="drawer-ver">Προανάγνωση · ΣΥΝΟΙΔΑ</span>
@@ -786,7 +855,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 </div><!-- /app-shell -->
 
 <script src="data/content.js?v=2026-12-10-pseudowords-r13"></script>
-<script src="src/app.js?v=20261210-r13"></script>
+<script src="src/app.js?v=20261211-r15"></script>
 <script type="module" src="src/updates.js?v=20261210-r13"></script>
 </body>
 </html>
