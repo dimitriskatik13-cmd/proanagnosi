@@ -7,7 +7,7 @@
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση.
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v3';
+const VERSION = 'proanagnosi-v4';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const NETWORK_WAIT_MS = 4000;
@@ -201,12 +201,12 @@ const ASSETS = [
   'assets/illustrations/wood.webp',
   'assets/illustrations/work.webp',
   'assets/illustrations/zebra.webp',
-  'data/content.js?v=2026-09-12-cues-illustrations-r7',
+  'data/content.js?v=2026-12-10-pseudowords-r13',
   'favicon.png',
   'index.html',
   'manifest.webmanifest',
-  'src/app.js?v=20261210-r12',
-  'src/updates.js?v=20261210-r12',
+  'src/app.js?v=20261210-r13',
+  'src/updates.js?v=20261210-r13',
   'synoida-logo.png',
 ];
 

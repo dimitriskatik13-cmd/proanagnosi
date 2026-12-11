@@ -7,55 +7,8 @@ const WORDS = window.PROANAGNOSI_CONTENT.words;
 const PHONEMES = window.PROANAGNOSI_CONTENT.phonemes;
 const PHONEME_WORDS = window.PROANAGNOSI_CONTENT.phonemeWords;
 
-const PSEUDO_WORDS = {
-  8: [
-    { text: "ζεκαλόνι",  phonemes: ["ζ","ε","κ","α","λ","ο","ν","ι"] },
-    { text: "μοταφέλι",  phonemes: ["μ","ο","τ","α","φ","ε","λ","ι"] },
-    { text: "σαπολίκο",  phonemes: ["σ","α","π","ο","λ","ι","κ","ο"] },
-    { text: "βαλεμότι",  phonemes: ["β","α","λ","ε","μ","ο","τ","ι"] },
-    { text: "κοθιράνα",  phonemes: ["κ","ο","θ","ι","ρ","α","ν","α"] },
-    { text: "δενομάλο",  phonemes: ["δ","ε","ν","ο","μ","α","λ","ο"] },
-    { text: "ρικαμόλα",  phonemes: ["ρ","ι","κ","α","μ","ο","λ","α"] },
-    { text: "χαλοπίνι",  phonemes: ["χ","α","λ","ο","π","ι","ν","ι"] },
-    { text: "τουλαμίκο", phonemes: ["τ","ου","λ","α","μ","ι","κ","ο"] },
-    { text: "φαγελότι",  phonemes: ["φ","α","γ","ε","λ","ο","τ","ι"] }
-  ],
-  9: [
-    { text: "λαχανικός", phonemes: ["λ","α","χ","α","ν","ι","κ","ο","σ"] },
-    { text: "μοταλέκας", phonemes: ["μ","ο","τ","α","λ","ε","κ","α","σ"] },
-    { text: "κρανελότι", phonemes: ["κ","ρ","α","ν","ε","λ","ο","τ","ι"] },
-    { text: "φλομεκάνι", phonemes: ["φ","λ","ο","μ","ε","κ","α","ν","ι"] },
-    { text: "δρεπανόλι", phonemes: ["δ","ρ","ε","π","α","ν","ο","λ","ι"] },
-    { text: "στοκαλέμι", phonemes: ["σ","τ","ο","κ","α","λ","ε","μ","ι"] },
-    { text: "πλανετόκι", phonemes: ["π","λ","α","ν","ε","τ","ο","κ","ι"] },
-    { text: "βαλεμότος", phonemes: ["β","α","λ","ε","μ","ο","τ","ο","σ"] }
-  ],
-  10: [
-    { text: "χελοπίτανο",  phonemes: ["χ","ε","λ","ο","π","ι","τ","α","ν","ο"] },
-    { text: "γαλετοπίνα",  phonemes: ["γ","α","λ","ε","τ","ο","π","ι","ν","α"] },
-    { text: "θαρομακούλι", phonemes: ["θ","α","ρ","ο","μ","α","κ","ου","λ","ι"] },
-    { text: "σελοκαμίδα",  phonemes: ["σ","ε","λ","ο","κ","α","μ","ι","δ","α"] },
-    { text: "μαφοτελίκο",  phonemes: ["μ","α","φ","ο","τ","ε","λ","ι","κ","ο"] },
-    { text: "φανετοκόλι",  phonemes: ["φ","α","ν","ε","τ","ο","κ","ο","λ","ι"] }
-  ],
-  11: [
-    { text: "ψαροκαλάθι",  phonemes: ["π","σ","α","ρ","ο","κ","α","λ","α","θ","ι"] },
-    { text: "βρατοκανίλα", phonemes: ["β","ρ","α","τ","ο","κ","α","ν","ι","λ","α"] },
-    { text: "κρεμαλοφίτο", phonemes: ["κ","ρ","ε","μ","α","λ","ο","φ","ι","τ","ο"] },
-    { text: "ταπελονίκος", phonemes: ["τ","α","π","ε","λ","ο","ν","ι","κ","ο","σ"] },
-    { text: "δολιμακέτρα", phonemes: ["δ","ο","λ","ι","μ","α","κ","ε","τ","ρ","α"] },
-    { text: "χαλομεπίτος", phonemes: ["χ","α","λ","ο","μ","ε","π","ι","τ","ο","σ"] },
-    { text: "σαμολεκίδρα", phonemes: ["σ","α","μ","ο","λ","ε","κ","ι","δ","ρ","α"] }
-  ],
-  12: [
-    { text: "λαχανοκαλάθι", phonemes: ["λ","α","χ","α","ν","ο","κ","α","λ","α","θ","ι"] },
-    { text: "μελανοκοπίτα", phonemes: ["μ","ε","λ","α","ν","ο","κ","ο","π","ι","τ","α"] },
-    { text: "ταμελοκανίδα", phonemes: ["τ","α","μ","ε","λ","ο","κ","α","ν","ι","δ","α"] },
-    { text: "βελοκαμιτάρο", phonemes: ["β","ε","λ","ο","κ","α","μ","ι","τ","α","ρ","ο"] },
-    { text: "χαμολετοκίνα", phonemes: ["χ","α","μ","ο","λ","ε","τ","ο","κ","ι","ν","α"] },
-    { text: "σαροκαλεμίδο", phonemes: ["σ","α","ρ","ο","κ","α","λ","ε","μ","ι","δ","ο"] }
-  ]
-};
+// Εγκεκριμένες ψευδολέξεις (data/content.json): ίδια μορφή με WORDS/PHONEME_WORDS, ανά μήκος.
+const PSEUDO_BANK = window.PROANAGNOSI_CONTENT.pseudoWords || { syllables: {}, phonemes: {} };
 
 // =========================================================
 // APP STATE
@@ -321,57 +274,29 @@ function goHome() {
 }
 
 // =========================================================
-// ΨΕΥΔΟΛΕΞΕΙΣ · παράγονται από τα υπάρχοντα κομμάτια (συλλαβές/φωνήματα) του λεξιλογίου
+// ΨΕΥΔΟΛΕΞΕΙΣ · εγκεκριμένη τράπεζα (data/content.json), «σακούλα» ανά δραστηριότητα και μήκος
 // =========================================================
-const PSEUDO_VOWELS = new Set(["α", "ε", "ι", "ο", "ου"]);
-const stripAccents = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const REAL_WORDS = new Set();
-for (const bank of [WORDS, PHONEME_WORDS]) for (const len of Object.keys(bank)) for (const w of bank[len]) REAL_WORDS.add(stripAccents(w.text));
-let lastPseudoText = null;
+// Καμία ψευδολέξη δεν επαναλαμβάνεται πριν εμφανιστούν όλες του μήκους. Στο νέο ανακάτεμα
+// η πρώτη δεν είναι ποτέ η τελευταία του προηγούμενου κύκλου.
+const pseudoBags = {};
 
-function randomOf(arr, avoid) {
-  let pick;
-  do { pick = arr[Math.floor(Math.random() * arr.length)]; } while (arr.length > 1 && pick === avoid);
-  return pick;
-}
-
-// Τόνος στην παραλήγουσα (ή στη μοναδική φωνηεντική μονάδα) για φυσική εκφώνηση.
-function accentParts(parts, phonemeMode) {
-  const vowelIdx = parts.map((p, i) => (phonemeMode ? PSEUDO_VOWELS.has(p) : true) ? i : -1).filter(i => i >= 0);
-  const idx = vowelIdx.length >= 2 ? vowelIdx[vowelIdx.length - 2] : vowelIdx[0];
-  return parts.map((p, i) => i === idx ? accentSyllable(p) : p).join("");
-}
-
-function makePseudoWord(mode, len) {
-  const phonemeMode = getMode(mode).unit === "phoneme";
-  // Φωνήματα 8-10: προτιμώνται οι επιμελημένες ψευδολέξεις της τράπεζας.
-  if (phonemeMode && PSEUDO_WORDS[len] && PSEUDO_WORDS[len].length) {
-    const w = randomOf(PSEUDO_WORDS[len].filter(x => x.phonemes.every(p => PHONEMES[p])), null);
-    if (w && w.text !== lastPseudoText) { lastPseudoText = w.text; return w; }
-  }
-  const keys = Object.keys(phonemeMode ? PHONEMES : SYLLABLES);
-  const vowels = keys.filter(k => PSEUDO_VOWELS.has(k));
-  const consonants = keys.filter(k => !PSEUDO_VOWELS.has(k));
-  for (let tries = 0; tries < 60; tries++) {
-    const parts = [];
-    if (phonemeMode) {
-      // Ζυγό μήκος: ΣΦΣΦ…  Μονό μήκος: ΦΣΦΣ…Φ. Πάντα τελειώνει σε φωνήεν.
-      let consonantTurn = len % 2 === 0;
-      for (let i = 0; i < len; i++) {
-        const pool = consonantTurn ? consonants : vowels;
-        parts.push(randomOf(pool, parts[parts.length - 2]));
-        consonantTurn = !consonantTurn;
-      }
-    } else {
-      for (let i = 0; i < len; i++) parts.push(randomOf(keys, parts[parts.length - 1]));
+function nextPseudoWord(mode, len) {
+  const bank = PSEUDO_BANK[getMode(mode).unit === "phoneme" ? "phonemes" : "syllables"];
+  const list = (bank && bank[len]) || [];
+  if (!list.length) return null;
+  const key = mode + "_" + len;
+  const state = pseudoBags[key] || (pseudoBags[key] = { bag: [], last: null });
+  if (!state.bag.length) {
+    const bag = shuffle(list.map((_, i) => i));
+    const next = bag.length - 1; // pop() παίρνει από το τέλος
+    if (next > 0 && bag[next] === state.last) {
+      const j = Math.floor(Math.random() * next);
+      [bag[j], bag[next]] = [bag[next], bag[j]];
     }
-    const plain = parts.join("");
-    if (REAL_WORDS.has(plain) || plain === lastPseudoText) continue;
-    lastPseudoText = plain;
-    const text = accentParts(parts, phonemeMode);
-    return phonemeMode ? { text, phonemes: parts } : { text, syllables: parts };
+    state.bag = bag;
   }
-  return phonemeMode ? { text: "λαμοτίκα", phonemes: ["λ","α","μ","ο","τ","ι","κ","α"].slice(0, len) } : { text: "καλόνε", syllables: ["κα","λο","νε"].slice(0, len) };
+  state.last = state.bag.pop();
+  return list[state.last];
 }
 
 // =========================================================
@@ -381,17 +306,20 @@ function startRound(len, mode) {
   clearAutoNext();
   if (typeof reward !== "undefined" && reward.phase !== "idle") reward.cancel();
   cancelDrag();
-  currentLength = len;
-  currentMode   = mode;
   const config = getMode(mode);
-  const candidates = config.bank[len];
-  if (!candidates || candidates.length === 0) {
-    alert("Δεν υπάρχουν ακόμη λέξεις για αυτό το μήκος.");
-    return;
-  }
+  let word;
   if (isPseudo(mode)) {
-    currentWord = makePseudoWord(mode, len);
+    word = nextPseudoWord(mode, len);
+    if (!word) {
+      alert("Δεν υπάρχουν ακόμη ψευδολέξεις για αυτό το μήκος.");
+      return;
+    }
   } else {
+    const candidates = config.bank[len];
+    if (!candidates || candidates.length === 0) {
+      alert("Δεν υπάρχουν ακόμη λέξεις για αυτό το μήκος.");
+      return;
+    }
     const key = mode + "_" + len;
     let idx;
     if (candidates.length === 1) {
@@ -402,8 +330,11 @@ function startRound(len, mode) {
       } while (idx === lastWordIdx[key]);
     }
     lastWordIdx[key] = idx;
-    currentWord = candidates[idx];
+    word = candidates[idx];
   }
+  currentLength = len;
+  currentMode   = mode;
+  currentWord   = word;
 
   if (config.kind === "build") renderBuild();
   else                          renderRead();
@@ -426,6 +357,7 @@ function renderBuild() {
       ? "Άκουσε τη λέξη και βάλε τα φωνήματα στη σειρά"
       : "Άκουσε τη λέξη και βάλε τις συλλαβές στη σειρά";
 
+  $("#screen-mode-a").style.setProperty("--n", target.length);
   const slotsEl = $("#slots-a");
   slotsEl.innerHTML = "";
   slotsEl.classList.toggle("phoneme-build", phonemeMode);
@@ -473,6 +405,8 @@ function buildPalette(keepPlaced) {
   const distractorCount = Math.min(distractorCountFor(target.length, phonemeMode), available.length);
   const distractors = available.slice(0, distractorCount);
   const palette     = shuffle(needed.concat(distractors));
+  // Σταθερό από το σύνολο καρτών, ώστε να μη μεγαλώνουν οι κάρτες όταν τοποθετούνται.
+  $("#screen-mode-a").style.setProperty("--half", Math.max(1, Math.ceil((target.length + distractorCount) / 2)));
 
   const palEl = $("#palette-a");
   palEl.innerHTML = "";
@@ -774,6 +708,7 @@ function renderRead() {
       ? "Διάβασε τη λέξη φώνημα-φώνημα"
       : "Διάβασε τη λέξη συλλαβή-συλλαβή";
 
+  $("#screen-mode-b").style.setProperty("--n", getTargetParts().length);
   const row = $("#read-row");
   row.innerHTML = "";
   getTargetParts().forEach(id => {
