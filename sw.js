@@ -7,7 +7,7 @@
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση.
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v4';
+const VERSION = 'proanagnosi-v5';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const NETWORK_WAIT_MS = 4000;
