@@ -10,10 +10,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/synoida-32-v2.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/synoida-192-v2.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Comfortaa:wght@700&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Τοπικές γραμματοσειρές (OFL, assets/fonts/): 0 εξωτερικά requests, λειτουργούν και offline. */
+@font-face { font-family: "Inter"; src: url("assets/fonts/Inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Comfortaa"; src: url("assets/fonts/Comfortaa.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
 :root {
   --green:  #8DC63F;
   --red:    #ED1C24;
@@ -855,7 +856,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 </div><!-- /app-shell -->
 
 <script src="data/content.js?v=2026-12-10-pseudowords-r13"></script>
-<script src="src/app.js?v=20261211-r15"></script>
+<script src="src/app.js?v=20261212-r16"></script>
 <script type="module" src="src/updates.js?v=20261210-r13"></script>
 </body>
 </html>

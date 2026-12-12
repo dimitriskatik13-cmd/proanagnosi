@@ -663,6 +663,7 @@ function startRound(len, mode) {
   closePeek();
   clearVoiceNotice();
   phonemeAudio.stop();
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   const config = getMode(mode);
   const key = mode + "_" + len;
   const pseudo = isPseudo(mode);
@@ -779,20 +780,29 @@ function buildPalette(keepPlaced) {
   const target = getTargetParts();
   const dict = getCurrentDict();
   const needed = target.slice();
+  const targetDistractors = distractorCountFor(target.length, phonemeMode);
+  const placedDistractors = [];
   if (keepPlaced) {
-    $$("#slots-a .slot .card").forEach(c => {
-      const i = needed.indexOf(c.dataset.id);
-      if (i > -1) needed.splice(i, 1);
+    $$("#slots-a .slot .card").forEach(card => {
+      const index = needed.indexOf(card.dataset.id);
+      if (index !== -1) {
+        needed.splice(index, 1);
+      } else if (placedDistractors.length < targetDistractors) {
+        placedDistractors.push(card.dataset.id);
+      } else {
+        card.parentElement.classList.remove("filled", "correct", "wrong");
+        card.remove();
+      }
     });
   }
-  const usedSet    = new Set(target);
-  const available  = Object.keys(dict).filter(k => !usedSet.has(k));
+  const usedSet = new Set(target.concat(placedDistractors));
+  const available = Object.keys(dict).filter(id => !usedSet.has(id));
   shuffle(available);
-  const distractorCount = Math.min(distractorCountFor(target.length, phonemeMode), available.length);
-  const distractors = available.slice(0, distractorCount);
-  const palette     = shuffle(needed.concat(distractors));
+  const distractors = available.slice(0, targetDistractors - placedDistractors.length);
+  const totalDistractors = placedDistractors.length + distractors.length;
+  const palette = shuffle(needed.concat(distractors));
   // Σταθερό από το σύνολο καρτών, ώστε να μη μεγαλώνουν οι κάρτες όταν τοποθετούνται.
-  $("#screen-mode-a").style.setProperty("--half", Math.max(1, Math.ceil((target.length + distractorCount) / 2)));
+  $("#screen-mode-a").style.setProperty("--half", Math.max(1, Math.ceil((target.length + totalDistractors) / 2)));
 
   const palEl = $("#palette-a");
   palEl.innerHTML = "";
@@ -810,7 +820,7 @@ function preloadVisiblePhonemes() {
   preloadPhonemes(ids);
 }
 
-// Αλλαγή «Επιπλέον κάρτες» ενώ παίζεται λέξη: η παλέτα ανανεώνεται αμέσως, οι τοποθετημένες κάρτες μένουν.
+// Αλλαγή «Επιπλέον κάρτες» ενώ παίζεται λέξη: η παλέτα ανανεώνεται αμέσως.
 function refreshPaletteIfPlaying() {
   if ($("#screen-mode-a").hidden) return;
   cancelDrag();
@@ -855,13 +865,34 @@ const DRAG_THRESHOLD = 5;
 function cancelDrag() {
   if (!drag) return;
   const card = drag.card;
+  releaseDrag();
+  card.remove();
+}
+
+function releaseDrag() {
+  const { card, pointerId, lastDropTarget, moved } = drag;
+  drag = null;
   document.removeEventListener("pointermove",   onPointerMove);
   document.removeEventListener("pointerup",     onPointerUp);
-  document.removeEventListener("pointercancel", onPointerUp);
-  try { card.releasePointerCapture(drag.pointerId); } catch (err) {}
-  if (drag.lastDropTarget) drag.lastDropTarget.classList.remove("drop-target");
-  card.remove();
-  drag = null;
+  document.removeEventListener("pointercancel", onPointerCancel);
+  try { card.releasePointerCapture(pointerId); } catch (err) {}
+  if (lastDropTarget) lastDropTarget.classList.remove("drop-target");
+  if (!moved) return;
+  card.classList.remove("dragging");
+  card.style.position = "";
+  card.style.left = "";
+  card.style.top = "";
+  card.style.width = "";
+  card.style.height = "";
+  card.style.margin = "";
+  card.style.pointerEvents = "";
+}
+
+function onPointerCancel(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const { moved, origin } = drag;
+  releaseDrag();
+  if (moved && origin.classList.contains("slot")) origin.classList.add("filled");
 }
 
 function onPointerDown(e) {
@@ -891,7 +922,7 @@ function onPointerDown(e) {
   // hit-testing (e.g. pointer-events:none during drag) or pointer capture is lost.
   document.addEventListener("pointermove",   onPointerMove);
   document.addEventListener("pointerup",     onPointerUp);
-  document.addEventListener("pointercancel", onPointerUp);
+  document.addEventListener("pointercancel", onPointerCancel);
 }
 
 function onPointerMove(e) {
@@ -939,13 +970,8 @@ function onPointerUp(e) {
   if (!drag) return;
   if (e.pointerId !== drag.pointerId) return;
   const card = drag.card;
-  document.removeEventListener("pointermove",   onPointerMove);
-  document.removeEventListener("pointerup",     onPointerUp);
-  document.removeEventListener("pointercancel", onPointerUp);
-  try { card.releasePointerCapture(drag.pointerId); } catch (err) {}
-
   if (!drag.moved) {
-    drag = null;
+    releaseDrag();
     handleTap(card);
     return;
   }
@@ -953,15 +979,7 @@ function onPointerUp(e) {
   const els = document.elementsFromPoint(e.clientX, e.clientY);
   const slot = els.find(el => el.classList && el.classList.contains("slot"));
 
-  card.classList.remove("dragging");
-  card.style.position = "";
-  card.style.left = "";
-  card.style.top = "";
-  card.style.width = "";
-  card.style.height = "";
-  card.style.margin = "";
-  card.style.pointerEvents = "";
-  if (drag.lastDropTarget) drag.lastDropTarget.classList.remove("drop-target");
+  releaseDrag();
 
   let dest;
   if (slot) {
@@ -978,8 +996,6 @@ function onPointerUp(e) {
     dest = $("#palette-a");
   }
   if (card.parentElement !== dest) dest.appendChild(card);
-
-  drag = null;
 }
 
 function handleTap(card) {

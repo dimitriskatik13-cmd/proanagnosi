@@ -1,13 +1,16 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Service worker — offline λειτουργία και ενημερώσεις για το «Προανάγνωση».
-   Στην εγκατάσταση αποθηκεύει τη σελίδα, τον κώδικα, τα δεδομένα και όλες τις
-   εικόνες (2,8 MB) και τους 19 ήχους φωνημάτων (0,6 MB). Οι γραμματοσειρές Google έρχονται από το δίκτυο, με
-   εφεδρικές του συστήματος όταν δεν υπάρχει σύνδεση. Η σελίδα ζητείται πρώτα από το δίκτυο, ώστε μια
-   νέα έκδοση να φαίνεται αμέσως, και από την αποθήκη όταν δεν υπάρχει σύνδεση.
+   Στην εγκατάσταση αποθηκεύει τη σελίδα, τον κώδικα, τα δεδομένα, όλες τις
+   εικόνες (2,8 MB), τους 19 ήχους φωνημάτων (0,6 MB) και τις δύο τοπικές
+   γραμματοσειρές Inter και Comfortaa (0,2 MB, assets/fonts/, άδεια OFL).
+   Η εφαρμογή δεν κάνει κανένα εξωτερικό request (ούτε Google Fonts): μετά την
+   πρώτη φόρτωση δουλεύει 100% offline με την ίδια εμφάνιση. Η σελίδα ζητείται
+   πρώτα από το δίκτυο, ώστε μια νέα έκδοση να φαίνεται αμέσως, και από την
+   αποθήκη όταν δεν υπάρχει σύνδεση.
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
-   δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση.
+   δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση (tests/test_ui.py).
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v6';
+const VERSION = 'proanagnosi-v7';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const NETWORK_WAIT_MS = 4000;
@@ -15,17 +18,8 @@ const NETWORK_WAIT_MS = 4000;
 const ASSETS = [
   './',
   'apple-touch-icon-v2.png',
-  'assets/cards/lo-hill.png',
-  'assets/cards/na-sailor.png',
-  'assets/cards/no-coin.png',
-  'assets/cards/re-chickpeas.png',
-  'assets/cards/ro-clock.png',
-  'assets/cards/se-hair-dryer.png',
-  'assets/cards/the-thermometer.png',
-  'assets/cards/thi-case.png',
-  'assets/cards/xo-elf.png',
-  'assets/cards/zi-scale.png',
-  'assets/cards/zo-belt.png',
+  'assets/fonts/Comfortaa.woff2',
+  'assets/fonts/Inter.woff2',
   'assets/icons/synoida-32-v2.png',
   'assets/icons/synoida-192-v2.png',
   'assets/icons/synoida-512-v2.png',
@@ -133,7 +127,6 @@ const ASSETS = [
   'assets/illustrations/colander.webp',
   'assets/illustrations/cork.webp',
   'assets/illustrations/crane.webp',
-  'assets/illustrations/crutch.webp',
   'assets/illustrations/dance.webp',
   'assets/illustrations/deckchair.webp',
   'assets/illustrations/dinosaur.webp',
@@ -162,7 +155,6 @@ const ASSETS = [
   'assets/illustrations/lettuce.webp',
   'assets/illustrations/melon.webp',
   'assets/illustrations/monster.webp',
-  'assets/illustrations/mortar.webp',
   'assets/illustrations/mustache.webp',
   'assets/illustrations/nest.webp',
   'assets/illustrations/nose.webp',
@@ -224,7 +216,7 @@ const ASSETS = [
   'favicon.png',
   'index.html',
   'manifest.webmanifest',
-  'src/app.js?v=20261211-r15',
+  'src/app.js?v=20261212-r16',
   'src/updates.js?v=20261210-r13',
   'synoida-logo.png',
 ];
