@@ -332,13 +332,41 @@ let layer = null;
 let celebrating = false;
 
 function celebrate(){
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;layer=document.createElement('div');layer.className='success-celebration'+(reduced?' reduced':'');layer.setAttribute('aria-hidden','true');
-  layer.innerHTML='<span class="success-burst"></span><div class="success-emblem"><span class="success-ring"></span><span class="success-star star-left"></span><span class="success-star star-right"></span><span class="success-star star-top"></span><span class="success-star star-bottom-left"></span><span class="success-star star-bottom-right"></span><span class="success-check">✓</span><strong>Μπράβο!</strong></div>';
-  if(!reduced){const colors=['#8DC63F','#ED1C24','#00AEEF','#F7941D'],count=44;for(let i=0;i<count;i++){
-    const wave=i%2,piece=document.createElement('i');piece.className='success-confetti'+(i%3===0?' round':'')+(i%5===0?' big':'');
-    const angle=Math.PI*2*i/count+(wave?0.14:0),reach=(wave?150:220)+(i%4)*38;
-    piece.style.setProperty('--dx',Math.round(Math.cos(angle)*reach)+'px');piece.style.setProperty('--dy',Math.round(Math.sin(angle)*reach)+'px');piece.style.setProperty('--turn',(i%2?-1:1)*(160+i*23)+'deg');piece.style.setProperty('--delay',(wave*110+(i%3)*30)+'ms');piece.style.background=colors[i%4];layer.append(piece);
-  }}document.body.append(layer);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,colors=['#8DC63F','#00AEEF','#F7941D','#ED1C24'];
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),reading=isReading();
+  const tray=reading?readingTray():$("#palette-a").getBoundingClientRect();
+  layer=document.createElement('div');layer.className='success-celebration'+(reduced?' reduced':'');layer.setAttribute('aria-hidden','true');
+  layer.style.setProperty('--y',Math.round(clamp(tray.top+tray.height/2,90,innerHeight-90))+'px');
+  layer.innerHTML='<div class="success-emblem"><span class="success-check"><svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.3 4.3L18.5 8"/></svg></span><strong></strong></div>';
+  [...'Μπράβο!'].forEach((letter,i)=>{const el=document.createElement('span');el.textContent=letter;el.style.color=colors[i%4];el.style.setProperty('--i',i);layer.querySelector('strong').append(el);});
+  activeScreen().querySelectorAll(".slot, .read-card").forEach((el,i)=>el.style.setProperty('--i',i));
+  document.body.append(layer);
+  if(reading)showWholeWord();
+  // Κομφετί από τις δύο κάτω γωνίες, μόνο στα πλάγια της λέξης (στο κινητό δεν υπάρχει χώρος, άρα χωρίς κομφετί) και κάτω από τη λέξη-στόχο.
+  const side=Math.max(24,(tray.width-layer.querySelector('.success-emblem').offsetWidth)/2-50),rise=clamp(tray.height,150,300);
+  if(!reduced&&side>24)for(let i=0;i<40;i++){
+    const right=i%2,step=(i*7)%20,piece=document.createElement('i'),bit=document.createElement('b');
+    piece.style.left=(right?tray.right-24:tray.left+24)+'px';piece.style.top=clamp(tray.bottom-8,120,innerHeight-16)+'px';
+    piece.style.setProperty('--dx',(right?-1:1)*Math.round(step/19*side)+'px');
+    bit.className=i%3===0?'round':i%5===0?'big':'';bit.style.background=colors[((i>>1)+(i>>3))%4];
+    bit.style.setProperty('--up',-Math.round(rise*(.45+((i*11)%20)*.03))+'px');bit.style.setProperty('--turn',(right?-1:1)*(200+i*17)+'deg');
+    piece.style.setProperty('--delay',120+(i%8)*28+'ms');piece.append(bit);layer.prepend(piece);
+  }
+}
+
+// Ανάγνωση: ο χώρος κάτω από τα κουμπιά είναι η θέση για το «Μπράβο!».
+function readingTray(){
+  const box=$("#screen-mode-b .word-actions").getBoundingClientRect(),top=$("#check-btn-b").getBoundingClientRect().bottom+12,bottom=innerHeight-12;
+  return {left:box.left,right:box.right,width:box.width,top,bottom,height:bottom-top};
+}
+// Ολόκληρη η λέξη, με τον τόνο της, στον χώρο πάνω από τις κάρτες.
+function showWholeWord(){
+  const top=$("#screen-mode-b .top-bar").getBoundingClientRect().bottom,row=$("#read-row").getBoundingClientRect(),word=document.createElement('strong');
+  word.className='whole-word';word.textContent=currentWord.text;
+  word.style.top=Math.round((top+row.top)/2)+'px';
+  layer.append(word);
+  const size=Math.min(96,(row.top-top)*.62);word.style.fontSize=size+'px';
+  if(word.offsetWidth>innerWidth-40)word.style.fontSize=size*(innerWidth-40)/word.offsetWidth+'px';
 }
 
 function accentSyllable(t) {
@@ -438,8 +466,8 @@ $$("#mode-choices .choice-btn").forEach(b => {
 // =========================================================
 const SETTINGS_KEY = "proanagnosi_settings";
 const MODE_KEYS = ["A", "B", "C", "D"];
-const DEFAULT_SETTINGS = { extra: "auto", pseudo: { A: false, B: false, C: false, D: false }, phonemeAudio: true };
-const settings = { extra: DEFAULT_SETTINGS.extra, pseudo: { ...DEFAULT_SETTINGS.pseudo }, phonemeAudio: DEFAULT_SETTINGS.phonemeAudio };
+const DEFAULT_SETTINGS = { extra: "auto", pseudo: { A: false, B: false, C: false, D: false }, phonemeAudio: true, pictures: true };
+const settings = { extra: DEFAULT_SETTINGS.extra, pseudo: { ...DEFAULT_SETTINGS.pseudo }, phonemeAudio: DEFAULT_SETTINGS.phonemeAudio, pictures: DEFAULT_SETTINGS.pictures };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch (e) {}
 // Παλιά μορφή (ενιαίος διακόπτης πέμπτης δραστηριότητας) δεν χρησιμοποιείται πλέον.
 delete settings.pseudowords;
@@ -447,6 +475,7 @@ if (!settings.pseudo || typeof settings.pseudo !== "object") settings.pseudo = {
 for (const m of MODE_KEYS) settings.pseudo[m] = settings.pseudo[m] === true;
 // Παλιές αποθηκευμένες ρυθμίσεις (πριν την r15) δεν έχουν phonemeAudio: προεπιλογή ενεργό.
 settings.phonemeAudio = settings.phonemeAudio !== false;
+settings.pictures = settings.pictures !== false;
 function isPseudo(mode = currentMode) { return !!settings.pseudo[mode]; }
 
 function saveSettings() {
@@ -456,7 +485,8 @@ function saveSettings() {
 function isDefaultSettings() {
   return String(settings.extra) === DEFAULT_SETTINGS.extra
     && MODE_KEYS.every(m => settings.pseudo[m] === DEFAULT_SETTINGS.pseudo[m])
-    && settings.phonemeAudio === DEFAULT_SETTINGS.phonemeAudio;
+    && settings.phonemeAudio === DEFAULT_SETTINGS.phonemeAudio
+    && settings.pictures === DEFAULT_SETTINGS.pictures;
 }
 
 function updateResetBtn() {
@@ -474,7 +504,13 @@ function renderPseudoBadges() {
   $("#pseudo-badge-b").hidden = !inExercise;
 }
 
+// Εικόνες στις κάρτες: χωρίς αυτές μένει μόνο το γράμμα, μεγαλύτερο.
+function applyPictures() {
+  document.body.classList.toggle("letters-only", !settings.pictures);
+}
+
 function applySettings() {
+  applyPictures();
   updateStartBtn();
   renderPseudoBadges();
   renderVoiceWarn();
@@ -512,14 +548,15 @@ function renderExtraChoices() {
     b.setAttribute("aria-pressed", String(on));
   });
   $("#extra-note").textContent = settings.extra === "auto"
-    ? "Αυτόματα: 4–6 επιπλέον στις συλλαβές, 5–8 στα φωνήματα, ανάλογα με το μήκος της λέξης."
-    : `Σταθερά ${settings.extra} επιπλέον κάρτες σε κάθε λέξη.`;
+    ? "4–6 στις συλλαβές και 5–8 στα φωνήματα, ανάλογα με το μήκος της λέξης."
+    : settings.extra === "0" ? "Μόνο τα σωστά κομμάτια." : `Πάντα ${settings.extra} παραπάνω από τα σωστά κομμάτια.`;
 }
 
 function syncSettingsUI() {
   $("#toggle-pseudo").checked = isPseudo();
   $("#pseudo-activity").textContent = MODE_NAMES[currentMode] || "";
   $("#toggle-phoneme-audio").checked = settings.phonemeAudio;
+  $("#toggle-pictures").checked = settings.pictures;
   renderExtraChoices();
   renderVoiceWarn();
   updateResetBtn();
@@ -568,6 +605,12 @@ $("#toggle-phoneme-audio").addEventListener("change", e => {
   else phonemeAudio.stop();
   syncReadAudioUI();
 });
+$("#toggle-pictures").addEventListener("change", e => {
+  settings.pictures = e.target.checked;
+  saveSettings();
+  updateResetBtn();
+  applyPictures();
+});
 
 // Επαναφορά όλων των ρυθμίσεων (όλες οι δραστηριότητες). Το συρτάρι μένει ανοιχτό για επιβεβαίωση.
 function resetSettings() {
@@ -578,6 +621,8 @@ function resetSettings() {
   settings.extra = DEFAULT_SETTINGS.extra;
   settings.pseudo = { ...DEFAULT_SETTINGS.pseudo };
   settings.phonemeAudio = DEFAULT_SETTINGS.phonemeAudio;
+  settings.pictures = DEFAULT_SETTINGS.pictures;
+  applyPictures();
   saveSettings();
   syncSettingsUI();
   renderPseudoBadges();
@@ -602,8 +647,15 @@ $("#start-btn").addEventListener("click", () => {
 });
 
 $$(".back-btn").forEach(b => b.addEventListener("click", goHome));
-$('[data-action="new-a"]').addEventListener("click", () => startRound(currentLength, currentMode));
-$('[data-action="new-b"]').addEventListener("click", () => startRound(currentLength, currentMode));
+// Το διπλό πάτημα μετρά ως ένα, ώστε να μη χάνεται μία λέξη από τον κύκλο.
+const DOUBLE_TAP_MS = 400;
+let lastNewWord = -Infinity;
+$$(".new-word-btn").forEach(b => b.addEventListener("click", () => {
+  const now = performance.now();
+  if (now - lastNewWord < DOUBLE_TAP_MS) return;
+  lastNewWord = now;
+  startRound(currentLength, currentMode);
+}));
 
 // Helpers for mode-aware lookups
 function getCurrentDict()  { return isPhonemeMode() ? PHONEMES : SYLLABLES; }
@@ -932,6 +984,7 @@ function onPointerMove(e) {
   const dy = e.clientY - drag.startY;
   if (!drag.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
     drag.moved = true;
+    if (!drag.origin.classList.contains("slot")) speakCard(drag.card.dataset.id);
     const c = drag.card;
     // Don't reparent — pop out via position:fixed in place
     c.style.width  = drag.width  + "px";
@@ -1003,6 +1056,7 @@ function handleTap(card) {
   closePeek();
   if (card.parentElement && card.parentElement.classList.contains("slot")) {
     const slot = card.parentElement;
+    if (selectedCardEl) { placeSelected(slot); return; }
     $("#palette-a").appendChild(card);
     slot.classList.remove("filled", "correct", "wrong");
     return;
@@ -1014,13 +1068,28 @@ function handleTap(card) {
     if (selectedCardEl) selectedCardEl.classList.remove("selected");
     card.classList.add("selected");
     selectedCardEl = card;
-    // Η κάρτα "μιλάει" όταν επιλέγεται: η συλλαβή με TTS, το φώνημα από ηχογράφηση
-    // (ποτέ TTS για σύμφωνο: θα έλεγε το όνομα του γράμματος, π.χ. "βήτα").
-    const s = getCurrentDict()[card.dataset.id];
-    if (!s) return;
-    if (isPhonemeMode()) speakPhoneme(card.dataset.id);
-    else speakSyllable(s.text);
+    speakCard(card.dataset.id);
   }
+}
+
+// Η κάρτα "μιλάει" όταν επιλέγεται ή σύρεται: η συλλαβή με TTS, το φώνημα από ηχογράφηση
+// (ποτέ TTS για σύμφωνο: θα έλεγε το όνομα του γράμματος, π.χ. "βήτα").
+function speakCard(id) {
+  const s = getCurrentDict()[id];
+  if (!s || !settings.phonemeAudio) return;
+  if (isPhonemeMode()) speakPhoneme(id);
+  else speakSyllable(s.text);
+}
+
+// Βάζει την επιλεγμένη κάρτα στη θέση. Αν η θέση είναι γεμάτη, η παλιά κάρτα γυρίζει κάτω.
+function placeSelected(slot) {
+  const old = slot.querySelector(".card");
+  if (old) $("#palette-a").appendChild(old);
+  slot.appendChild(selectedCardEl);
+  slot.classList.add("filled");
+  slot.classList.remove("correct", "wrong");
+  selectedCardEl.classList.remove("selected");
+  selectedCardEl = null;
 }
 
 // Tap-to-place (fallback) — clicking an empty slot with a card selected
@@ -1031,12 +1100,23 @@ $("#slots-a").addEventListener("click", (e) => {
   if (!slot) return;
   if (slot.classList.contains("filled")) return;
   if (!selectedCardEl) return;
-  slot.appendChild(selectedCardEl);
-  slot.classList.add("filled");
-  slot.classList.remove("correct", "wrong");
-  selectedCardEl.classList.remove("selected");
-  selectedCardEl = null;
+  placeSelected(slot);
 });
+
+// Απαλό λάθος: οι σωστές κάρτες μένουν στη θέση τους, οι υπόλοιπες γυρίζουν κάτω.
+function returnWrongCards(slots) {
+  const moving = slots.map(slot => slot.querySelector(".card")).map(card => ({ card, from: card.getBoundingClientRect() }));
+  moving.forEach(({ card }) => {
+    card.parentElement.classList.remove("filled", "correct");
+    $("#palette-a").appendChild(card);
+  });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  moving.forEach(({ card, from }) => {
+    const to = card.getBoundingClientRect();
+    card.animate?.([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: "none" }],
+      { duration: 600, easing: "ease-in-out" });
+  });
+}
 
 function allSlotsFilled() {
   const slots = $$("#slots-a .slot");
@@ -1044,32 +1124,40 @@ function allSlotsFilled() {
 }
 function updateCheckBtn() {
   $("#check-btn").disabled = celebrating || $("#screen-mode-a").hidden || !allSlotsFilled();
+  $("#check-btn-b").disabled = celebrating;
 }
 new MutationObserver(updateCheckBtn).observe($("#slots-a"), { childList: true, subtree: true });
-const buildButtons = () => $$('#screen-mode-a button:not(.back-btn)');
+// Σύνθεση (A/C) και ανάγνωση (B/D) έχουν το ίδιο «Σωστό!», κράτημα και «Μπράβο!».
+const isReading = () => !$("#screen-mode-b").hidden;
+const activeScreen = () => $(isReading() ? "#screen-mode-b" : "#screen-mode-a");
+const correctButtons = $$(".check-btn.correct");
+const screenButtons = () => $$("#screen-mode-a button:not(.back-btn), #screen-mode-b button:not(.back-btn)");
 
 const reward = new Reward({
-  ready: () => !$("#screen-mode-a").hidden && !celebrating && allSlotsFilled() && !document.hidden,
-  onHold: () => $("#check-btn").classList.add("holding"),
-  onCancelHold: () => $("#check-btn").classList.remove("holding"),
+  ready: () => $("#screen-home").hidden && !celebrating && !document.hidden && (isReading() || allSlotsFilled()),
+  onHold: () => activeScreen().querySelector(".check-btn.correct").classList.add("holding"),
+  onCancelHold: () => correctButtons.forEach(b => b.classList.remove("holding")),
   onCelebrate: () => {
     closePeek();
-    const slots  = $$("#slots-a .slot");
-    const target = getTargetParts();
-    let allCorrect = true;
-    slots.forEach((slot, i) => {
-      const card = slot.querySelector(".card");
-      const ok = !!card && card.dataset.id === target[i];
-      slot.classList.toggle("correct", ok);
-      slot.classList.toggle("wrong", !ok);
-      if (!ok) allCorrect = false;
-    });
+    const reading = isReading();
     const fb = $("#feedback-a");
-    if (!allCorrect) {
-      fb.textContent = "Δοκίμασε ξανά!";
-      fb.className   = "feedback error";
-      reward.cancel();
-      return;
+    if (!reading) {
+      const target = getTargetParts();
+      const wrong = $$("#slots-a .slot").filter((slot, i) => {
+        const ok = slot.querySelector(".card").dataset.id === target[i];
+        slot.classList.toggle("correct", ok);
+        return !ok;
+      });
+      if (wrong.length) {
+        cancelDrag();
+        phonemeAudio.stop();
+        returnWrongCards(wrong);
+        fb.textContent = "Άκουσε ξανά και συνέχισε.";
+        fb.className   = "feedback";
+        reward.cancel();
+        speak(currentWord.text);
+        return;
+      }
     }
     celebrating = true;
     cancelDrag();
@@ -1077,37 +1165,40 @@ const reward = new Reward({
     phonemeAudio.stop();
     if (HAS_TTS) speechSynthesis.cancel();
     closeSettings();
-    $("#screen-mode-a").classList.add("is-celebrating");
-    buildButtons().forEach(b => b.disabled = true);
-    fb.textContent = "🌟 Μπράβο! " + currentWord.text;
-    fb.className   = "feedback success";
+    activeScreen().classList.add("is-celebrating");
+    screenButtons().forEach(b => b.disabled = true);
+    if (!reading) {
+      fb.textContent = currentWord.text;
+      fb.className   = "feedback success";
+    }
     speak(currentWord.text);
     celebrate();
   },
   onReset: () => {
     if (layer) { layer.remove(); layer = null; }
     celebrating = false;
-    $("#screen-mode-a").classList.remove("is-celebrating");
-    buildButtons().forEach(b => b.disabled = false);
+    $$(".is-celebrating").forEach(s => s.classList.remove("is-celebrating"));
+    screenButtons().forEach(b => b.disabled = false);
     updateCheckBtn();
   },
   onNext: () => startRound(currentLength, currentMode)
 });
 
-const correct = $("#check-btn");
-correct.style.setProperty("--hold-duration", HOLD_MS + "ms");
-correct.addEventListener("pointerdown", e => { if (e.button > 0 || e.isPrimary === false) return; reward.start({ kind: "pointer", id: e.pointerId }); });
 const endPointer = e => { if (reward.input?.kind === "pointer" && reward.input.id === e.pointerId) reward.cancelHold(); };
-for (const name of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) correct.addEventListener(name, endPointer);
+correctButtons.forEach(correct => {
+  correct.style.setProperty("--hold-duration", HOLD_MS + "ms");
+  correct.addEventListener("pointerdown", e => { if (e.button > 0 || e.isPrimary === false) return; reward.start({ kind: "pointer", id: e.pointerId }); });
+  for (const name of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) correct.addEventListener(name, endPointer);
+  correct.addEventListener("keydown", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (!e.repeat) reward.start({ kind: "keyboard", key: e.key }); });
+  correct.addEventListener("keyup", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (reward.input?.key === e.key) reward.cancelHold(); });
+});
 document.addEventListener("pointerup", endPointer);
 document.addEventListener("pointercancel", endPointer);
 document.addEventListener("pointermove", e => {
   if (reward.input?.kind !== "pointer" || reward.input.id !== e.pointerId) return;
-  const r = correct.getBoundingClientRect();
+  const r = activeScreen().querySelector(".check-btn.correct").getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) reward.cancelHold();
 });
-correct.addEventListener("keydown", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (!e.repeat) reward.start({ kind: "keyboard", key: e.key }); });
-correct.addEventListener("keyup", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (reward.input?.key === e.key) reward.cancelHold(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   reward.cancel();
@@ -1141,12 +1232,11 @@ function renderRead() {
     c.dataset.id = id;
     c.dataset.text = s.text;
     c.innerHTML = `${cardVisualHTML(s)}<span class="text">${s.text}</span>`;
-    // Πάντα με listener· το αν «μιλάει» το ορίζει το syncReadAudioUI (διακόπτης «Ήχος φωνημάτων»).
+    // Πάντα με listener· το αν «μιλάει» το ορίζει το syncReadAudioUI (διακόπτης «Ήχος στις κάρτες»).
     const sayIt = () => {
       if (!c.classList.contains("tappable")) return;
-      if (!phonemeMode) { speakSyllable(s.text); return; }
-      phonemeAudio.unlock();
-      speakPhoneme(id);
+      if (phonemeMode) phonemeAudio.unlock();
+      speakCard(id);
     };
     c.addEventListener("click", sayIt);
     c.addEventListener("keydown", e => {
@@ -1161,11 +1251,10 @@ function renderRead() {
   if (phonemeMode) preloadPhonemes(getTargetParts());
 }
 
-// Συλλαβές: πάντα πατήσιμες. Φωνήματα: μόνο με «Ήχος φωνημάτων» ενεργό. Χωρίς αλλαγή λέξης.
+// Οι κάρτες πατιούνται μόνο με «Ήχος στις κάρτες» ενεργό. Χωρίς αλλαγή λέξης.
 function syncReadAudioUI() {
   if (!currentMode || $("#screen-mode-b").hidden) return;
-  const phonemeMode = isPhonemeMode();
-  const tappable = !phonemeMode || settings.phonemeAudio;
+  const tappable = settings.phonemeAudio;
   $$("#read-row .read-card").forEach(c => {
     c.classList.toggle("tappable", tappable);
     if (tappable) {
@@ -1178,9 +1267,8 @@ function syncReadAudioUI() {
       c.removeAttribute("aria-label");
     }
   });
-  $("#hint-b").textContent = !phonemeMode
-    ? "Πάτησε μια συλλαβή για να την ακούσεις"
-    : settings.phonemeAudio ? "Πάτησε ένα φώνημα για να το ακούσεις" : "";
+  $("#hint-b").textContent = !tappable ? ""
+    : isPhonemeMode() ? "Πάτησε ένα φώνημα για να το ακούσεις" : "Πάτησε μια συλλαβή για να την ακούσεις";
 }
 
 $("#listen-b").addEventListener("click", () => speakTarget($("#hint-b")));
