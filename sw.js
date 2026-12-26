@@ -2,18 +2,19 @@
    Service worker — offline λειτουργία και ενημερώσεις για το «Προανάγνωση».
    Στην εγκατάσταση αποθηκεύει τη σελίδα, τον κώδικα, τα δεδομένα, όλες τις
    εικόνες (2,8 MB), τους 19 ήχους φωνημάτων (0,6 MB) και τις δύο τοπικές
-   γραμματοσειρές Inter και Comfortaa (0,2 MB, assets/fonts/, άδεια OFL).
+   γραμματοσειρές Inter και Comfortaa (0,14 MB, assets/fonts/, άδεια OFL).
    Η εφαρμογή δεν κάνει κανένα εξωτερικό request (ούτε Google Fonts): μετά την
-   πρώτη φόρτωση δουλεύει 100% offline με την ίδια εμφάνιση. Η σελίδα ζητείται
-   πρώτα από το δίκτυο, ώστε μια νέα έκδοση να φαίνεται αμέσως, και από την
-   αποθήκη όταν δεν υπάρχει σύνδεση.
+   πρώτη φόρτωση δουλεύει 100% offline με την ίδια εμφάνιση. Η σελίδα ανοίγει
+   από την αποθήκη, χωρίς αναμονή δικτύου· η νέα έκδοση κατεβαίνει ολόκληρη στο
+   παρασκήνιο και τότε βγαίνει το μήνυμα «Υπάρχει νέα έκδοση» (src/updates.js).
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση (tests/test_ui.py).
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v7';
+const VERSION = 'proanagnosi-v8';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
-const NETWORK_WAIT_MS = 4000;
+const HOME = new URL('./', self.location.href).pathname;
+const PAGES = [HOME, `${HOME}index.html`];
 
 const ASSETS = [
   './',
@@ -218,16 +219,23 @@ const ASSETS = [
   'manifest.webmanifest',
   'src/app.js?v=20261212-r16',
   'src/updates.js?v=20261210-r13',
-  'synoida-logo.png',
+  'synoida-logo.webp',
 ];
 
+// Ολόκληρη η έκδοση ή τίποτα. Αν ο server δίνει ακόμη την παλιά σελίδα, η εγκατάσταση
+// αποτυγχάνει, μένει η προηγούμενη έκδοση και ξαναδοκιμάζεται στο επόμενο άνοιγμα.
+async function fill() {
+  const cache = await caches.open(CACHE);
+  // cache:'no-cache' → πάντα επαλήθευση με τον server, όχι από την HTTP cache.
+  await cache.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' })));
+  for (const page of ['index.html', './']) {
+    const html = await (await cache.match(page)).text();
+    if (!html.includes(`name="app-version" content="${VERSION}"`)) throw new Error('old page');
+  }
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE)
-      // cache:'no-cache' → πάντα επαλήθευση με τον server, όχι από την HTTP cache.
-      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' }))))
-      .then(() => self.skipWaiting())
-  );
+  e.waitUntil(fill().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -238,19 +246,22 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-const timeout = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
-
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.cache === 'no-store' || req.cache === 'reload') return;
   if (req.mode === 'navigate') {
-    // Δίκτυο πρώτα, με όριο αναμονής· αλλιώς η αποθηκευμένη σελίδα.
-    e.respondWith(
-      Promise.race([fetch(req), timeout(NETWORK_WAIT_MS)])
-        .then((res) => (res && res.ok ? res : Promise.reject(new Error('offline'))))
-        .catch(() => caches.match('index.html').then((hit) => hit || caches.match('./')))
-    );
+    // Η σελίδα και ο κώδικάς της έρχονται πάντα από την ίδια έκδοση: ανοίγει αμέσως από την
+    // αποθήκη. Άλλες σελίδες της ίδιας διεύθυνσης (π.χ. λίστες ελέγχου) δεν τις αγγίζουμε.
+    if (!PAGES.includes(new URL(req.url).pathname)) return;
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const page = await cache.match('index.html') || await cache.match('./');
+      if (page) return page;
+      // Η συσκευή έσβησε την αποθήκη: ξαναγεμίζει στο παρασκήνιο.
+      e.waitUntil(fill().catch(() => {}));
+      return fetch(req);
+    })());
     return;
   }
   e.respondWith(
