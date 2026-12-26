@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="proanagnosi-v10">
+<meta name="app-version" content="proanagnosi-v11">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Προανάγνωση · ΣΥΝΟΙΔΑ</title>
 <meta name="theme-color" content="#8DC63F">
@@ -769,6 +769,8 @@ label.opt { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .is-celebrating .read-card { animation: none; } }
 /* Ανάγνωση: η λέξη στο κέντρο του χώρου */
 @media (min-width: 740px) { #screen-mode-b .read-row { margin-top: auto; } #screen-mode-b .word-actions { margin-bottom: auto; padding-bottom: 48px; } #screen-mode-b .status-line { flex: 0 1 300px; } #screen-mode-b .word-actions { justify-content: center; } }
+/* Μεγαλύτερο λογότυπο μέσα στο ύψος της μπάρας· σε στενό όρθιο iPad μένει μικρό. */
+@media (min-width: 800px) { .bar-logo { height: 52px; margin-block: -5px; } }
 </style>
 </head>
 <body>
