@@ -262,16 +262,40 @@ if (HAS_TTS) {
   loadVoices();
 }
 
-function speak(text) {
+// Κύματα στο «Άκουσε» μόνο όσο ακούγεται η λέξη-στόχος. Το όριο χρόνου καλύπτει browser που δεν στέλνει τέλος.
+const TALK_MAX_MS = 8000;
+let talkingUtterance = null;
+let talkTimer = null;
+function setTalking(on) {
+  clearTimeout(talkTimer);
+  document.body.classList.toggle("talking", on);
+  if (on) talkTimer = setTimeout(() => setTalking(false), TALK_MAX_MS);
+}
+function stopSpeech() {
+  talkingUtterance = null;
+  setTalking(false);
+  if (HAS_TTS) speechSynthesis.cancel();
+}
+function speakWord() {
+  speak(currentWord.text, true);
+}
+
+function speak(text, isWord = false) {
   phonemeAudio.stop();
   if (!HAS_TTS) return;
   if (!greekVoice) loadVoices();
-  speechSynthesis.cancel();
+  stopSpeech();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "el-GR";
   if (greekVoice) u.voice = greekVoice;
   u.rate = 0.85;
+  if (isWord) {
+    talkingUtterance = u;
+    u.onstart = () => { if (talkingUtterance === u) setTalking(true); };
+    u.onend = () => { if (talkingUtterance === u) setTalking(false); };
+  }
   u.onerror = e => {
+    if (talkingUtterance === u) setTalking(false);
     if (e && (e.error === "language-unavailable" || e.error === "voice-unavailable")) setVoiceState("missing");
   };
   speechSynthesis.speak(u);
@@ -300,7 +324,7 @@ function speakTarget(noticeEl) {
   if (!currentWord) return;
   closePeek();
   if (voiceProblem()) showVoiceNotice(noticeEl);
-  speak(currentWord.text);
+  speakWord();
 }
 
 let autoNextTimer = null;
@@ -383,7 +407,7 @@ function speakPhoneme(id) {
   if (!settings.phonemeAudio) return;
   const key = PHONEME_SOUNDS[id];
   if (key) {
-    if (HAS_TTS) speechSynthesis.cancel();
+    stopSpeech();
     phonemeAudio.play(key);
   } else if (id === "ου") {
     speakSyllable("ου");
@@ -466,8 +490,8 @@ $$("#mode-choices .choice-btn").forEach(b => {
 // =========================================================
 const SETTINGS_KEY = "proanagnosi_settings";
 const MODE_KEYS = ["A", "B", "C", "D"];
-const DEFAULT_SETTINGS = { extra: "auto", pseudo: { A: false, B: false, C: false, D: false }, phonemeAudio: true, pictures: true };
-const settings = { extra: DEFAULT_SETTINGS.extra, pseudo: { ...DEFAULT_SETTINGS.pseudo }, phonemeAudio: DEFAULT_SETTINGS.phonemeAudio, pictures: DEFAULT_SETTINGS.pictures };
+const DEFAULT_SETTINGS = { extra: "auto", pseudo: { A: false, B: false, C: false, D: false }, phonemeAudio: true, pictures: true, motion: true };
+const settings = { extra: DEFAULT_SETTINGS.extra, pseudo: { ...DEFAULT_SETTINGS.pseudo }, phonemeAudio: DEFAULT_SETTINGS.phonemeAudio, pictures: DEFAULT_SETTINGS.pictures, motion: DEFAULT_SETTINGS.motion };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch (e) {}
 // Παλιά μορφή (ενιαίος διακόπτης πέμπτης δραστηριότητας) δεν χρησιμοποιείται πλέον.
 delete settings.pseudowords;
@@ -476,6 +500,7 @@ for (const m of MODE_KEYS) settings.pseudo[m] = settings.pseudo[m] === true;
 // Παλιές αποθηκευμένες ρυθμίσεις (πριν την r15) δεν έχουν phonemeAudio: προεπιλογή ενεργό.
 settings.phonemeAudio = settings.phonemeAudio !== false;
 settings.pictures = settings.pictures !== false;
+settings.motion = settings.motion !== false;
 function isPseudo(mode = currentMode) { return !!settings.pseudo[mode]; }
 
 function saveSettings() {
@@ -486,7 +511,8 @@ function isDefaultSettings() {
   return String(settings.extra) === DEFAULT_SETTINGS.extra
     && MODE_KEYS.every(m => settings.pseudo[m] === DEFAULT_SETTINGS.pseudo[m])
     && settings.phonemeAudio === DEFAULT_SETTINGS.phonemeAudio
-    && settings.pictures === DEFAULT_SETTINGS.pictures;
+    && settings.pictures === DEFAULT_SETTINGS.pictures
+    && settings.motion === DEFAULT_SETTINGS.motion;
 }
 
 function updateResetBtn() {
@@ -509,8 +535,14 @@ function applyPictures() {
   document.body.classList.toggle("letters-only", !settings.pictures);
 }
 
+// Χωρίς κίνηση: ούτε κύματα ούτε παλμός. Η αντίδραση στο πάτημα μένει.
+function applyMotion() {
+  document.body.classList.toggle("still", !settings.motion);
+}
+
 function applySettings() {
   applyPictures();
+  applyMotion();
   updateStartBtn();
   renderPseudoBadges();
   renderVoiceWarn();
@@ -557,6 +589,7 @@ function syncSettingsUI() {
   $("#pseudo-activity").textContent = MODE_NAMES[currentMode] || "";
   $("#toggle-phoneme-audio").checked = settings.phonemeAudio;
   $("#toggle-pictures").checked = settings.pictures;
+  $("#toggle-motion").checked = settings.motion;
   renderExtraChoices();
   renderVoiceWarn();
   updateResetBtn();
@@ -612,6 +645,13 @@ $("#toggle-pictures").addEventListener("change", e => {
   applyPictures();
 });
 
+$("#toggle-motion").addEventListener("change", e => {
+  settings.motion = e.target.checked;
+  saveSettings();
+  updateResetBtn();
+  applyMotion();
+});
+
 // Επαναφορά όλων των ρυθμίσεων (όλες οι δραστηριότητες). Το συρτάρι μένει ανοιχτό για επιβεβαίωση.
 function resetSettings() {
   const playing = !!currentMode && $("#screen-home").hidden;
@@ -622,7 +662,9 @@ function resetSettings() {
   settings.pseudo = { ...DEFAULT_SETTINGS.pseudo };
   settings.phonemeAudio = DEFAULT_SETTINGS.phonemeAudio;
   settings.pictures = DEFAULT_SETTINGS.pictures;
+  settings.motion = DEFAULT_SETTINGS.motion;
   applyPictures();
+  applyMotion();
   saveSettings();
   syncSettingsUI();
   renderPseudoBadges();
@@ -654,8 +696,14 @@ $$(".new-word-btn").forEach(b => b.addEventListener("click", () => {
   const now = performance.now();
   if (now - lastNewWord < DOUBLE_TAP_MS) return;
   lastNewWord = now;
+  b.classList.remove("spin");
+  void b.offsetWidth;
+  b.classList.add("spin");
   startRound(currentLength, currentMode);
 }));
+
+// Το Safari στο iPad δείχνει το :active των κουμπιών μόνο αν υπάρχει touchstart.
+document.addEventListener("touchstart", () => {}, { passive: true });
 
 // Helpers for mode-aware lookups
 function getCurrentDict()  { return isPhonemeMode() ? PHONEMES : SYLLABLES; }
@@ -668,7 +716,7 @@ function goHome() {
   closePeek();
   clearVoiceNotice();
   phonemeAudio.stop();
-  if (HAS_TTS) speechSynthesis.cancel();
+  stopSpeech();
   renderPseudoBadges();
   $("#screen-home").hidden    = false;
   $("#screen-mode-a").hidden  = true;
@@ -715,7 +763,7 @@ function startRound(len, mode) {
   closePeek();
   clearVoiceNotice();
   phonemeAudio.stop();
-  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  stopSpeech();
   const config = getMode(mode);
   const key = mode + "_" + len;
   const pseudo = isPseudo(mode);
@@ -823,7 +871,7 @@ function renderBuild() {
   $("#feedback-a").className   = "feedback";
   updateCheckBtn();
 
-  speak(currentWord.text);
+  speakWord();
 }
 
 // Χτίζει την παλέτα: σωστά κομμάτια (χωρίς όσα είναι ήδη σε θέση, όταν keepPlaced) + παραπλανητικές κάρτες.
@@ -1155,7 +1203,7 @@ const reward = new Reward({
         fb.textContent = "Άκουσε ξανά και συνέχισε.";
         fb.className   = "feedback";
         reward.cancel();
-        speak(currentWord.text);
+        speakWord();
         return;
       }
     }
@@ -1163,7 +1211,7 @@ const reward = new Reward({
     cancelDrag();
     clearVoiceNotice();
     phonemeAudio.stop();
-    if (HAS_TTS) speechSynthesis.cancel();
+    stopSpeech();
     closeSettings();
     activeScreen().classList.add("is-celebrating");
     screenButtons().forEach(b => b.disabled = true);
@@ -1171,7 +1219,7 @@ const reward = new Reward({
       fb.textContent = currentWord.text;
       fb.className   = "feedback success";
     }
-    speak(currentWord.text);
+    speakWord();
     celebrate();
   },
   onReset: () => {
@@ -1184,10 +1232,11 @@ const reward = new Reward({
   onNext: () => startRound(currentLength, currentMode)
 });
 
+const HOLD_SLACK = 12;  // το κουμπί μικραίνει στο πάτημα και πάλλεται· το δάχτυλο δεν πρέπει να «βγαίνει» μόνο του
 const endPointer = e => { if (reward.input?.kind === "pointer" && reward.input.id === e.pointerId) reward.cancelHold(); };
 correctButtons.forEach(correct => {
   correct.style.setProperty("--hold-duration", HOLD_MS + "ms");
-  correct.addEventListener("pointerdown", e => { if (e.button > 0 || e.isPrimary === false) return; reward.start({ kind: "pointer", id: e.pointerId }); });
+  correct.addEventListener("pointerdown", e => { if (e.button > 0 || e.isPrimary === false) return; try { correct.setPointerCapture(e.pointerId); } catch (_) {} reward.start({ kind: "pointer", id: e.pointerId }); });
   for (const name of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) correct.addEventListener(name, endPointer);
   correct.addEventListener("keydown", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (!e.repeat) reward.start({ kind: "keyboard", key: e.key }); });
   correct.addEventListener("keyup", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (reward.input?.key === e.key) reward.cancelHold(); });
@@ -1197,7 +1246,7 @@ document.addEventListener("pointercancel", endPointer);
 document.addEventListener("pointermove", e => {
   if (reward.input?.kind !== "pointer" || reward.input.id !== e.pointerId) return;
   const r = activeScreen().querySelector(".check-btn.correct").getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) reward.cancelHold();
+  if (e.clientX < r.left - HOLD_SLACK || e.clientX > r.right + HOLD_SLACK || e.clientY < r.top - HOLD_SLACK || e.clientY > r.bottom + HOLD_SLACK) reward.cancelHold();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
