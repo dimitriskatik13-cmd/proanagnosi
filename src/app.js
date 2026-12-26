@@ -791,10 +791,10 @@ function renderBuild() {
   const target = getTargetParts();
   const dict = getCurrentDict();
   $("#build-heading").textContent = isPseudo()
-    ? (phonemeMode ? "Άκουσε την ψευδολέξη και βάλε τα φωνήματα στη σειρά" : "Άκουσε την ψευδολέξη και βάλε τις συλλαβές στη σειρά")
+    ? (phonemeMode ? "Άκουσε την ψεύτικη λέξη και βάλε τους ήχους στη σειρά" : "Άκουσε την ψεύτικη λέξη και βάλε τα κομματάκια στη σειρά")
     : phonemeMode
-      ? "Άκουσε τη λέξη και βάλε τα φωνήματα στη σειρά"
-      : "Άκουσε τη λέξη και βάλε τις συλλαβές στη σειρά";
+      ? "Άκουσε τη λέξη και βάλε τους ήχους στη σειρά"
+      : "Άκουσε τη λέξη και βάλε τα κομματάκια στη σειρά";
 
   $("#screen-mode-a").style.setProperty("--n", target.length);
   const slotsEl = $("#slots-a");
@@ -1217,10 +1217,10 @@ function renderRead() {
   const phonemeMode = isPhonemeMode();
   const dict = getCurrentDict();
   $("#read-heading").textContent = isPseudo()
-    ? (phonemeMode ? "Διάβασε την ψευδολέξη φώνημα-φώνημα" : "Διάβασε την ψευδολέξη συλλαβή-συλλαβή")
+    ? (phonemeMode ? "Διάβασε την ψεύτικη λέξη, έναν ήχο τη φορά" : "Διάβασε την ψεύτικη λέξη κομματάκι-κομματάκι")
     : phonemeMode
-      ? "Διάβασε τη λέξη φώνημα-φώνημα"
-      : "Διάβασε τη λέξη συλλαβή-συλλαβή";
+      ? "Διάβασε τη λέξη, έναν ήχο τη φορά"
+      : "Διάβασε τη λέξη κομματάκι-κομματάκι";
 
   $("#screen-mode-b").style.setProperty("--n", getTargetParts().length);
   const row = $("#read-row");
@@ -1268,7 +1268,7 @@ function syncReadAudioUI() {
     }
   });
   $("#hint-b").textContent = !tappable ? ""
-    : isPhonemeMode() ? "Πάτησε ένα φώνημα για να το ακούσεις" : "Πάτησε μια συλλαβή για να την ακούσεις";
+    : isPhonemeMode() ? "Πάτησε μια κάρτα για να ακούσεις τον ήχο της" : "Πάτησε ένα κομματάκι για να το ακούσεις";
 }
 
 $("#listen-b").addEventListener("click", () => speakTarget($("#hint-b")));

@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="proanagnosi-v12">
+<meta name="app-version" content="proanagnosi-v13">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Προανάγνωση · ΣΥΝΟΙΔΑ</title>
 <meta name="theme-color" content="#8DC63F">
@@ -670,7 +670,7 @@ body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 .word-actions .status-line { flex: 1 1 0; min-width: 0; margin: 0; }
 .word-actions .listen-btn { margin: 0; flex: none; min-width: 130px; font-size: 17px; }
 .word-actions .status-line { height: 48px; }
-.word-actions .status-line .feedback, .word-actions .status-line .hint { display: grid; place-items: center; line-height: 1.2; white-space: normal; }
+.word-actions .status-line .feedback, .word-actions .status-line .hint { display: grid; place-items: center; line-height: 1.2; white-space: normal; text-wrap: balance; }
 .reset-settings-btn:disabled { opacity: .4; }
 .word-actions .check-btn { flex: none; min-width: 150px; font-size: 17px; }
 .check-btn.correct:not(:disabled) { box-shadow: 0 0 0 5px #8dc63f40; animation: correct-ready 1.3s ease-in-out 3; }
@@ -768,7 +768,7 @@ label.opt { cursor: pointer; }
 @keyframes whole-word { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .is-celebrating .read-card { animation: none; } }
 /* Ανάγνωση: η λέξη στο κέντρο του χώρου */
-@media (min-width: 740px) { #screen-mode-b .read-row { margin-top: auto; } #screen-mode-b .word-actions { margin-bottom: auto; padding-bottom: 48px; } #screen-mode-b .status-line { flex: 0 1 300px; } #screen-mode-b .word-actions { justify-content: center; } }
+@media (min-width: 740px) { #screen-mode-b .read-row { margin-top: auto; } #screen-mode-b .word-actions { margin-bottom: auto; padding-bottom: 48px; } #screen-mode-b .status-line { flex: 0 1 360px; } #screen-mode-b .word-actions { justify-content: center; } }
 /* Μεγαλύτερο λογότυπο μέσα στο ύψος της μπάρας· σε στενό όρθιο iPad μένει μικρό. */
 @media (min-width: 800px) { .bar-logo { height: 52px; margin-block: -5px; } }
 </style>
@@ -831,7 +831,7 @@ label.opt { cursor: pointer; }
       <button class="settings-btn" data-action="settings"><svg class="icon" aria-hidden="true"><use href="#ic-sliders"/></svg>Ρυθμίσεις</button>
     </div>
     <img class="bar-logo" src="synoida-apps-logo.webp" alt="σύνοιδα apps">
-    <h2 id="build-heading">Άκουσε τη λέξη και βάλε τις συλλαβές στη σειρά</h2>
+    <h2 id="build-heading">Άκουσε τη λέξη και βάλε τα κομματάκια στη σειρά</h2>
     <div class="top-end">
       <span class="pseudo-badge" id="pseudo-badge-a" hidden>Ψευδολέξεις</span>
       <span class="peek-wrap"><button class="peek-btn" id="peek-a" type="button" aria-label="Λέξη-στόχος (για τον θεραπευτή)" aria-expanded="false" aria-controls="peek-word" title="Λέξη-στόχος"><svg class="icon" aria-hidden="true"><use href="#ic-eye"/></svg></button><span class="peek-popover" id="peek-word" role="status" aria-live="polite" hidden></span></span>
@@ -841,7 +841,7 @@ label.opt { cursor: pointer; }
   <div class="slots" id="slots-a"></div>
   <div class="word-actions">
       <button class="listen-btn" id="listen-a"><svg class="icon" aria-hidden="true"><use href="#ic-speaker"/></svg>Άκουσε</button>
-    <div class="status-line"><div class="feedback" id="feedback-a" aria-live="polite"></div><div class="hint" id="hint-a">Πάτησε ένα κομματάκι, μετά πάτησε σε μια θέση</div></div>
+    <div class="status-line"><div class="feedback" id="feedback-a" aria-live="polite"></div><div class="hint" id="hint-a">Πάτησε ένα κομματάκι και μετά ένα κουτάκι</div></div>
       <button class="check-btn correct" id="check-btn" disabled title="Κράτησε συνεχόμενα για 1 δευτερόλεπτο"><span class="hold-fill" aria-hidden="true"></span><span class="correct-label"><svg class="icon" aria-hidden="true"><use href="#ic-check"/></svg>Σωστό!</span></button>
   </div>
   <div class="palette" id="palette-a"></div>
@@ -863,7 +863,7 @@ label.opt { cursor: pointer; }
       <button class="settings-btn" data-action="settings"><svg class="icon" aria-hidden="true"><use href="#ic-sliders"/></svg>Ρυθμίσεις</button>
     </div>
     <img class="bar-logo" src="synoida-apps-logo.webp" alt="σύνοιδα apps">
-    <h2 id="read-heading">Διάβασε τη λέξη συλλαβή-συλλαβή</h2>
+    <h2 id="read-heading">Διάβασε τη λέξη κομματάκι-κομματάκι</h2>
     <div class="top-end">
       <span class="pseudo-badge" id="pseudo-badge-b" hidden>Ψευδολέξεις</span>
       <button class="new-word-btn" data-action="new-b"><svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg>Νέα λέξη</button>
@@ -903,7 +903,7 @@ label.opt { cursor: pointer; }
       </section>
       <section class="set-group" aria-labelledby="set-voice"><h4 id="set-voice">Κάρτες</h4>
         <div class="set-card">
-          <label class="opt"><span class="opt-icon" aria-hidden="true"><svg class="icon"><use href="#ic-picture"/></svg></span><span class="opt-text"><span class="opt-title">Εικόνες στις κάρτες</span><span class="opt-desc">Χωρίς εικόνες μένει μόνο το γράμμα, μεγαλύτερο.</span></span><input type="checkbox" id="toggle-pictures" class="switch"></label>
+          <label class="opt"><span class="opt-icon" aria-hidden="true"><svg class="icon"><use href="#ic-picture"/></svg></span><span class="opt-text"><span class="opt-title">Εικόνες στις κάρτες</span><span class="opt-desc">Χωρίς εικόνες μένει μόνο το γράμμα ή η συλλαβή, μεγαλύτερα.</span></span><input type="checkbox" id="toggle-pictures" class="switch"></label>
           <label class="opt"><span class="opt-icon" aria-hidden="true"><svg class="icon"><use href="#ic-speaker"/></svg></span><span class="opt-text"><span class="opt-title">Ήχος στις κάρτες</span><span class="opt-desc">Η κάρτα μιλάει όταν την πατάς ή τη σέρνεις.</span></span><input type="checkbox" id="toggle-phoneme-audio" class="switch"></label>
         </div>
         <p class="voice-warn" id="voice-warn" role="status" hidden></p>
@@ -924,8 +924,8 @@ label.opt { cursor: pointer; }
 
 </div><!-- /app-shell -->
 
-<script src="data/content.js?v=2026-12-10-pseudowords-r13"></script>
-<script src="src/app.js?v=20261226-r18"></script>
+<script src="data/content.js?v=2026-12-26-r22"></script>
+<script src="src/app.js?v=20261226-r22"></script>
 <script type="module" src="src/updates.js?v=20261210-r13"></script>
 </body>
 </html>
