@@ -10,7 +10,7 @@
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση (tests/test_ui.py).
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v9';
+const VERSION = 'proanagnosi-v10';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const HOME = new URL('./', self.location.href).pathname;
