@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="proanagnosi-v14">
+<meta name="app-version" content="proanagnosi-v15">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Προανάγνωση · ΣΥΝΟΙΔΑ</title>
 <meta name="theme-color" content="#8DC63F">
@@ -36,15 +36,14 @@ html, body { margin: 0; padding: 0; }
 body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Roboto, sans-serif;
   background: var(--bg);
-  min-height: 100vh;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y; /* δύο χέρια στην οθόνη δεν μεγεθύνουν τη σελίδα: έμεναν έξω κουμπιά */
+  -webkit-touch-callout: none;
   color: var(--grey);
 }
 
 .app-shell {
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -567,16 +566,15 @@ h2 {
 .update-note{position:fixed;z-index:75;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-radius:999px;background:#fff;border:1.5px solid #8dc63f99;box-shadow:0 10px 30px #58595b1a;color:var(--grey);font-size:15px;font-weight:650;max-width:calc(100% - 16px)}.update-note .btn{font-family:inherit;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:6px 18px;border:0;border-radius:999px;font-size:14px;font-weight:700;background:var(--blue);color:#fff;box-shadow:var(--shadow-on);cursor:pointer;white-space:nowrap}.update-note[hidden]{display:none!important}
 /* ==== r13 · Διάταξη iPad landscape: ενιαία μπάρα 48px, σταθερή γραμμή μηνυμάτων, κάρτες που χωρούν χωρίς κύλιση ====
    Η .app-header μένει ως έχει (padding οθόνης πάνω/πλάγια 18px 22px). Το footer φαίνεται μόνο στην Αρχική. */
-html, body { overscroll-behavior: none; }
-body, .app-shell { min-height: 100vh; min-height: 100dvh; min-height: 100svh; }
 #screen-mode-a, #screen-mode-b { padding-bottom: 10px; --n: 6; --half: 7; }
 #screen-home[hidden] ~ .app-footer { display: none; }
-/* Κλείδωμα viewport σε iPad (landscape & portrait) ώστε το Safari να μην σκρολάρει σε λευκό κενό.
+/* Κλείδωμα σε ΚΑΘΕ μέγεθος: η σελίδα δεν κυλά ποτέ, μόνο το .app-shell. Όχι vh: στο Chrome του iPad είναι 978 αντί για 896 και τα πατήματα έπεφταν πιο κάτω.
    .app-shell absolute (όχι fixed): το fixed δημιουργεί stacking context και το update-note / «Μπράβο!» θα έβγαιναν πάνω από το συρτάρι Ρυθμίσεων. */
-@media (min-width: 740px) and (min-height: 600px) {
-  html, body { position: fixed; inset: 0; width: 100%; height: 100%; min-height: 0; overflow: hidden; overscroll-behavior: none; }
-  .app-shell { position: absolute; inset: 0; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: none; }
-}
+html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+.app-shell { position: absolute; inset: 0; height: 100%; overflow-y: auto; overscroll-behavior: none; }
+/* Στο iPad κάθε στοιχείο που κυλά ξεχνά το touch-action του body, γι' αυτό ορίζεται ξανά. */
+.app-shell, .drawer-body { touch-action: pan-x pan-y; }
+img { -webkit-user-drag: none; }
 /* Αρχική σε iPad landscape: χωράει ολόκληρη (μαζί με το footer) χωρίς κύλιση. */
 @media (min-width: 601px) and (max-height: 780px) {
   #screen-home { padding-bottom: 12px; }
@@ -940,6 +938,10 @@ body:has(#screen-home:not([hidden])) { background: var(--paper) url("data:image/
 .modal .drawer-done { min-height: 52px; padding: 5px 22px 5px 6px; }
 .modal .drawer-done .icon { width: 40px; height: 40px; }
 @media (prefers-reduced-motion: reduce) { #check-btn:not(:disabled), .waves u, .new-word-btn.spin .icon, #mode-choices .choice-btn.selected .icon { animation: none !important; } .waves u { transform: scaleY(.45); } .waves u:nth-child(even) { transform: scaleY(.9); } }
+.startup-note { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; width: min(560px, calc(100% - 32px)); padding: 16px 20px; display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid #a6c776; border-radius: 16px; box-shadow: 0 12px 32px -12px rgba(38,50,62,.35); font-size: 16px; line-height: 1.4; text-align: left; }
+.startup-note[hidden] { display: none; }
+.startup-note p { margin: 0; flex: 1; }
+.startup-note button { flex: none; padding: 10px 22px; }
 </style>
 </head>
 <body>
@@ -1102,8 +1104,20 @@ body:has(#screen-home:not([hidden])) { background: var(--paper) url("data:image/
 
 </div><!-- /app-shell -->
 
+<div id="startup-note" class="startup-note" role="alert" hidden><p>Δεν ολοκληρώθηκε η φόρτωση. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.</p><button class="new-word-btn" type="button">Δοκίμασε ξανά</button></div>
+<script>
+// Αν ένα αρχείο δεν έρθει ποτέ (αδύναμο Wi-Fi στην πρώτη φόρτωση), η οθόνη δεν μένει νεκρή χωρίς εξήγηση.
+(function () {
+  var note = document.getElementById('startup-note'), ready = false;
+  function show() { if (!ready) note.hidden = false; }
+  var timer = setTimeout(show, 12000);
+  window.synoidaStartup = { ready: function () { ready = true; clearTimeout(timer); note.hidden = true; } };
+  note.querySelector('button').onclick = function () { location.reload(); };
+  window.addEventListener('error', function (event) { if (event.target && event.target.id === 'app-module') show(); }, true);
+}());
+</script>
 <script src="data/content.js?v=2026-12-26-r22"></script>
-<script src="src/app.js?v=20261227-r23"></script>
+<script id="app-module" src="src/app.js?v=20261227-r24"></script>
 <script type="module" src="src/updates.js?v=20261210-r13"></script>
 </body>
 </html>

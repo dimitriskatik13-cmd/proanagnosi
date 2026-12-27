@@ -10,7 +10,7 @@
    Ανεβαίνει το VERSION σε κάθε δημοσίευση· η λίστα ASSETS καλύπτει όλα τα
    δημόσια αρχεία και ελέγχεται πριν από κάθε δημοσίευση (tests/test_ui.py).
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'proanagnosi-v14';
+const VERSION = 'proanagnosi-v15';
 const CACHE = `synoida-proanagnosi-${VERSION}`;
 const RUNTIME = 'synoida-proanagnosi-runtime';
 const HOME = new URL('./', self.location.href).pathname;
@@ -217,7 +217,7 @@ const ASSETS = [
   'favicon.png',
   'index.html',
   'manifest.webmanifest',
-  'src/app.js?v=20261227-r23',
+  'src/app.js?v=20261227-r24',
   'src/updates.js?v=20261210-r13',
   'synoida-apps-logo.webp',
 ];

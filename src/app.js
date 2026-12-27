@@ -34,6 +34,8 @@ const PHONEME_SOUNDS = {
   "μ": "m", "ν": "n", "ο": "o", "π": "p", "ρ": "r", "σ": "s", "τ": "t", "φ": "f", "χ": "kh"
 };
 
+const SOUND_STALL_MS = 4000;
+
 class PhonemeAudio {
   constructor(basePath) {
     this.base = basePath;
@@ -41,7 +43,7 @@ class PhonemeAudio {
     this.raw = new Map();       // key → ArrayBuffer (χωρίς decode)
     this.buffers = new Map();   // key → AudioBuffer
     this.elements = new Map();  // key → HTMLAudioElement
-    this._fetching = new Map();
+    this._fetching = new Map(); // key → { pending, at }
     this._preparing = new Map();
     this._retry = new Set();
     this._playRequest = 0;
@@ -68,9 +70,15 @@ class PhonemeAudio {
     }
   }
 
+  /** Λήψη που κρέμεται (αδύναμο Wi-Fi): το επόμενο πάτημα ζητά ξανά τον ήχο αντί να την περιμένει. */
+  _stalled(key) {
+    const load = this._fetching.get(key);
+    return !!load && performance.now() - load.at >= SOUND_STALL_MS;
+  }
+
   async _loadRaw(key) {
     if (this.raw.has(key)) return this.raw.get(key);
-    if (this._fetching.has(key)) return this._fetching.get(key);
+    if (this._fetching.has(key) && !this._stalled(key)) return this._fetching.get(key).pending;
     const pending = (async () => {
       const res = await fetch(this._url(key), this._retry.has(key) ? { cache: "reload" } : undefined);
       if (!(res && res.status >= 200 && res.status < 300)) throw new Error(`Audio HTTP ${res && res.status}`);
@@ -81,10 +89,10 @@ class PhonemeAudio {
       this.raw.set(key, bytes);
       return bytes;
     })();
-    this._fetching.set(key, pending);
+    this._fetching.set(key, { pending, at: performance.now() });
     try { return await pending; }
     catch (error) { this._retry.add(key); throw error; }
-    finally { if (this._fetching.get(key) === pending) this._fetching.delete(key); }
+    finally { if (this._fetching.get(key)?.pending === pending) this._fetching.delete(key); }
   }
 
   _audioElement(key) {
@@ -110,7 +118,7 @@ class PhonemeAudio {
 
   async _ensure(key) {
     if (this.buffers.has(key)) return;
-    if (this._preparing.has(key)) return this._preparing.get(key);
+    if (this._preparing.has(key) && !this._stalled(key)) return this._preparing.get(key);
     const pending = (async () => {
       let bytes;
       try {
@@ -549,7 +557,9 @@ function applySettings() {
 }
 
 function closeSettings() {
+  if ($("#settings-modal").hidden) return;
   $("#settings-modal").hidden = true;
+  ignoreSecondTap();
 }
 
 // Επιπλέον κάρτες: "auto" = ο υπάρχων κανόνας ανά μήκος, αλλιώς σταθερός αριθμός 0-8.
@@ -599,6 +609,7 @@ function openSettings() {
   closePeek();
   syncSettingsUI();
   $("#settings-modal").hidden = false;
+  ignoreSecondTap();
   $("#settings-close").focus({ preventScroll: true });
 }
 
@@ -689,8 +700,26 @@ $("#start-btn").addEventListener("click", () => {
 });
 
 $$(".back-btn").forEach(b => b.addEventListener("click", goHome));
-// Το διπλό πάτημα μετρά ως ένα, ώστε να μη χάνεται μία λέξη από τον κύκλο.
 const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_PX = 45;
+// Όταν ένα πάτημα αλλάζει οθόνη ή ανοιγοκλείνει τις ρυθμίσεις, το δεύτερο ενός διπλού δεν περνά σε ό,τι
+// φάνηκε κάτω από το δάχτυλο. Αγνοείται μόνο στο ίδιο σημείο: πάτημα αλλού μετρά αμέσως.
+// Ο χρόνος μετρά από την αλλαγή και δεν ανανεώνεται, ώστε τίποτα να μη μένει κλειδωμένο.
+let press = { x: 0, y: 0, ignored: false };
+let second = { x: 0, y: 0, until: -Infinity };
+function ignoreSecondTap() {
+  second = { x: press.x, y: press.y, until: performance.now() + DOUBLE_TAP_MS };
+}
+function stopTap(e) { e.preventDefault(); e.stopImmediatePropagation(); }
+window.addEventListener("pointerdown", e => {
+  const ignored = performance.now() < second.until && Math.hypot(e.clientX - second.x, e.clientY - second.y) < DOUBLE_TAP_PX;
+  press = { x: e.clientX, y: e.clientY, ignored };
+  if (ignored) stopTap(e);
+}, true);
+// detail 0: πληκτρολόγιο ή βοήθημα, ποτέ διπλό πάτημα.
+window.addEventListener("click", e => { if (press.ignored && e.detail !== 0) stopTap(e); }, true);
+
+// Το διπλό πάτημα μετρά ως ένα, ώστε να μη χάνεται μία λέξη από τον κύκλο.
 let lastNewWord = -Infinity;
 $$(".new-word-btn").forEach(b => b.addEventListener("click", () => {
   const now = performance.now();
@@ -709,6 +738,14 @@ document.addEventListener("touchstart", () => {}, { passive: true });
 function getCurrentDict()  { return isPhonemeMode() ? PHONEMES : SYLLABLES; }
 function getTargetParts(w) { return isPhonemeMode() ? (w || currentWord).phonemes : (w || currentWord).syllables; }
 
+// Η κύλιση γίνεται μέσα στο .app-shell: κάθε άλλη οθόνη ανοίγει από την αρχή της.
+function showScreen(id) {
+  if (!$(id).hidden) return;
+  ["#screen-home", "#screen-mode-a", "#screen-mode-b"].forEach(s => { $(s).hidden = s !== id; });
+  $(".app-shell").scrollTop = 0;
+  ignoreSecondTap();
+}
+
 function goHome() {
   clearAutoNext();
   if (typeof reward !== "undefined") reward.cancel();
@@ -718,9 +755,7 @@ function goHome() {
   phonemeAudio.stop();
   stopSpeech();
   renderPseudoBadges();
-  $("#screen-home").hidden    = false;
-  $("#screen-mode-a").hidden  = true;
-  $("#screen-mode-b").hidden  = true;
+  showScreen("#screen-home");
 }
 
 // =========================================================
@@ -831,9 +866,7 @@ document.addEventListener("pointerdown", e => {
 // MODES A/C: Build the word
 // =========================================================
 function renderBuild() {
-  $("#screen-home").hidden    = true;
-  $("#screen-mode-b").hidden  = true;
-  $("#screen-mode-a").hidden  = false;
+  showScreen("#screen-mode-a");
 
   const phonemeMode = isPhonemeMode();
   const target = getTargetParts();
@@ -960,13 +993,13 @@ function makeCard(id, paletteIdx) {
 let drag = null;
 const DRAG_THRESHOLD = 5;
 
-// Ακυρώνει ενεργό σύρσιμο (π.χ. όταν αλλάζει λέξη/οθόνη στη μέση του drag),
-// αλλιώς η παλιά κάρτα μπορεί να "μπει" στο νέο ταμπλό στο pointerup.
+// Ακυρώνει ενεργό σύρσιμο (νέα λέξη ή οθόνη, έλεγχος, έξοδος από την εφαρμογή):
+// η κάρτα γυρίζει εκεί που ήταν, ποτέ δεν χάνεται, και το επόμενο pointerup δεν μετρά.
 function cancelDrag() {
   if (!drag) return;
-  const card = drag.card;
+  const { moved, origin } = drag;
   releaseDrag();
-  card.remove();
+  if (moved && origin.classList.contains("slot")) origin.classList.add("filled");
 }
 
 function releaseDrag() {
@@ -989,10 +1022,7 @@ function releaseDrag() {
 }
 
 function onPointerCancel(e) {
-  if (!drag || e.pointerId !== drag.pointerId) return;
-  const { moved, origin } = drag;
-  releaseDrag();
-  if (moved && origin.classList.contains("slot")) origin.classList.add("filled");
+  if (drag && e.pointerId === drag.pointerId) cancelDrag();
 }
 
 function onPointerDown(e) {
@@ -1000,7 +1030,10 @@ function onPointerDown(e) {
   if (getMode().kind !== "build") return;
   if (e.button !== undefined && e.button !== 0) return;
   const card = e.currentTarget;
-  if (drag) return; // ignore secondary pointers
+  if (drag) {
+    if (!e.isPrimary) return; // δεύτερο δάχτυλο
+    cancelDrag(); // νέο πρώτο άγγιγμα: το τέλος του προηγούμενου χάθηκε
+  }
   e.preventDefault();
   if (isPhonemeMode() && settings.phonemeAudio) phonemeAudio.unlock();
   const rect = card.getBoundingClientRect();
@@ -1099,23 +1132,31 @@ function onPointerUp(e) {
   if (card.parentElement !== dest) dest.appendChild(card);
 }
 
+// Το δεύτερο πάτημα ενός διπλού δεν αναιρεί το πρώτο: η κάρτα μένει διαλεγμένη ή στη θέση της.
+let settled = { card: null, at: 0 };
+function settle(card) { settled = { card, at: performance.now() }; }
+
 function handleTap(card) {
   if (celebrating) return;
   closePeek();
+  const again = settled.card === card && performance.now() - settled.at < DOUBLE_TAP_MS;
   if (card.parentElement && card.parentElement.classList.contains("slot")) {
     const slot = card.parentElement;
     if (selectedCardEl) { placeSelected(slot); return; }
+    if (again) return;
     $("#palette-a").appendChild(card);
     slot.classList.remove("filled", "correct", "wrong");
     return;
   }
   if (selectedCardEl === card) {
+    if (again) return;
     card.classList.remove("selected");
     selectedCardEl = null;
   } else {
     if (selectedCardEl) selectedCardEl.classList.remove("selected");
     card.classList.add("selected");
     selectedCardEl = card;
+    settle(card);
     speakCard(card.dataset.id);
   }
 }
@@ -1137,11 +1178,12 @@ function placeSelected(slot) {
   slot.classList.add("filled");
   slot.classList.remove("correct", "wrong");
   selectedCardEl.classList.remove("selected");
+  settle(selectedCardEl);
   selectedCardEl = null;
 }
 
 // Tap-to-place (fallback) — clicking an empty slot with a card selected
-$("#slots-a").addEventListener("click", (e) => {
+function onSlotTap(e) {
   if (celebrating) return;
   closePeek();
   const slot = e.target.closest(".slot");
@@ -1149,7 +1191,10 @@ $("#slots-a").addEventListener("click", (e) => {
   if (slot.classList.contains("filled")) return;
   if (!selectedCardEl) return;
   placeSelected(slot);
-});
+}
+$("#slots-a").addEventListener("click", onSlotTap);
+// Με το άλλο χέρι ακουμπισμένο στην οθόνη δεν βγαίνει click: η θέση απαντά όπως και οι κάρτες.
+$("#slots-a").addEventListener("pointerup", e => { if (!e.isPrimary && !drag) onSlotTap(e); });
 
 // Απαλό λάθος: οι σωστές κάρτες μένουν στη θέση τους, οι υπόλοιπες γυρίζουν κάτω.
 function returnWrongCards(slots) {
@@ -1187,6 +1232,7 @@ const reward = new Reward({
   onCancelHold: () => correctButtons.forEach(b => b.classList.remove("holding")),
   onCelebrate: () => {
     closePeek();
+    cancelDrag();
     const reading = isReading();
     const fb = $("#feedback-a");
     if (!reading) {
@@ -1197,7 +1243,6 @@ const reward = new Reward({
         return !ok;
       });
       if (wrong.length) {
-        cancelDrag();
         phonemeAudio.stop();
         returnWrongCards(wrong);
         fb.textContent = "Άκουσε ξανά και συνέχισε.";
@@ -1208,7 +1253,6 @@ const reward = new Reward({
       }
     }
     celebrating = true;
-    cancelDrag();
     clearVoiceNotice();
     phonemeAudio.stop();
     stopSpeech();
@@ -1236,7 +1280,7 @@ const HOLD_SLACK = 12;  // το κουμπί μικραίνει στο πάτη�
 const endPointer = e => { if (reward.input?.kind === "pointer" && reward.input.id === e.pointerId) reward.cancelHold(); };
 correctButtons.forEach(correct => {
   correct.style.setProperty("--hold-duration", HOLD_MS + "ms");
-  correct.addEventListener("pointerdown", e => { if (e.button > 0 || e.isPrimary === false) return; try { correct.setPointerCapture(e.pointerId); } catch (_) {} reward.start({ kind: "pointer", id: e.pointerId }); });
+  correct.addEventListener("pointerdown", e => { if (e.button > 0) return; try { correct.setPointerCapture(e.pointerId); } catch (_) {} reward.start({ kind: "pointer", id: e.pointerId }); });
   for (const name of ["pointerup", "pointercancel", "pointerleave", "lostpointercapture"]) correct.addEventListener(name, endPointer);
   correct.addEventListener("keydown", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (!e.repeat) reward.start({ kind: "keyboard", key: e.key }); });
   correct.addEventListener("keyup", e => { if (!["Enter", " "].includes(e.key)) return; e.preventDefault(); if (reward.input?.key === e.key) reward.cancelHold(); });
@@ -1251,6 +1295,7 @@ document.addEventListener("pointermove", e => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   reward.cancel();
+  cancelDrag();
   closePeek();
   phonemeAudio.stop();
 });
@@ -1259,9 +1304,7 @@ document.addEventListener("visibilitychange", () => {
 // MODES B/D: Read the word
 // =========================================================
 function renderRead() {
-  $("#screen-home").hidden    = true;
-  $("#screen-mode-a").hidden  = true;
-  $("#screen-mode-b").hidden  = false;
+  showScreen("#screen-mode-b");
 
   const phonemeMode = isPhonemeMode();
   const dict = getCurrentDict();
@@ -1321,3 +1364,5 @@ function syncReadAudioUI() {
 }
 
 $("#listen-b").addEventListener("click", () => speakTarget($("#hint-b")));
+
+window.synoidaStartup?.ready();
