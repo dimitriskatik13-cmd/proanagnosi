@@ -368,7 +368,7 @@ function celebrate(){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),reading=isReading();
   const tray=reading?readingTray():$("#palette-a").getBoundingClientRect();
   layer=document.createElement('div');layer.className='success-celebration'+(reduced?' reduced':'');layer.setAttribute('aria-hidden','true');
-  layer.style.setProperty('--y',Math.round(clamp(tray.top+tray.height/2,90,innerHeight-90))+'px');
+  layer.style.setProperty('--y',Math.round(clamp(tray.top+tray.height/2,90,innerHeight-(reading?46:90)))+'px');
   layer.innerHTML='<div class="success-emblem"><span class="success-check"><svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.3 4.3L18.5 8"/></svg></span><strong></strong></div>';
   [...'Μπράβο!'].forEach((letter,i)=>{const el=document.createElement('span');el.textContent=letter;el.style.color=colors[i%4];el.style.setProperty('--i',i);layer.querySelector('strong').append(el);});
   activeScreen().querySelectorAll(".slot, .read-card").forEach((el,i)=>el.style.setProperty('--i',i));
@@ -395,9 +395,10 @@ function readingTray(){
 function showWholeWord(){
   const top=$("#screen-mode-b .top-bar").getBoundingClientRect().bottom,row=$("#read-row").getBoundingClientRect(),word=document.createElement('strong');
   word.className='whole-word';word.textContent=currentWord.text;
-  word.style.top=Math.round((top+row.top)/2)+'px';
   layer.append(word);
-  const size=Math.min(96,(row.top-top)*.62);word.style.fontSize=size+'px';
+  const size=Math.max(32,Math.min(96,(row.top-top)*.62)); // στο κινητό ο χώρος είναι λίγος: η λέξη πρέπει να διαβάζεται
+  word.style.fontSize=size+'px';
+  word.style.top=Math.round(Math.min((top+row.top)/2,row.top-3-word.offsetHeight/2))+'px';
   if(word.offsetWidth>innerWidth-40)word.style.fontSize=size*(innerWidth-40)/word.offsetWidth+'px';
 }
 

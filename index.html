@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="proanagnosi-v15">
+<meta name="app-version" content="proanagnosi-v16">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Προανάγνωση · ΣΥΝΟΙΔΑ</title>
 <meta name="theme-color" content="#8DC63F">
@@ -762,7 +762,8 @@ label.opt { cursor: pointer; }
 /* Ανάγνωση: «Σωστό!» χωρίς φως αναμονής, ολόκληρη η λέξη στο τέλος */
 #check-btn-b:not(:disabled) { animation: none; box-shadow: var(--shadow-on); }
 .is-celebrating .read-card { animation: success-hop .5s ease-out calc(var(--i) * 60ms); }
-.whole-word { position: absolute; left: 50%; transform: translate(-50%, -50%); font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--grey); animation: whole-word .35s ease-out both; }
+.whole-word { position: absolute; left: 50%; transform: translate(-50%, -50%); font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--grey); background: #fff; border-radius: 14px; padding: 2px 14px; animation: whole-word .35s ease-out both; }
+.is-celebrating #read-heading { visibility: hidden; } /* στο κινητό η ολόκληρη λέξη παίρνει τη θέση της οδηγίας */
 @keyframes whole-word { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .is-celebrating .read-card { animation: none; } }
 /* Ανάγνωση: η λέξη στο κέντρο του χώρου */
@@ -1117,7 +1118,7 @@ body:has(#screen-home:not([hidden])) { background: var(--paper) url("data:image/
 }());
 </script>
 <script src="data/content.js?v=2026-12-26-r22"></script>
-<script id="app-module" src="src/app.js?v=20261227-r24"></script>
+<script id="app-module" src="src/app.js?v=20261227-r25"></script>
 <script type="module" src="src/updates.js?v=20261210-r13"></script>
 </body>
 </html>
