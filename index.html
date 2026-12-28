@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="UTF-8">
-<meta name="app-version" content="proanagnosi-v16">
+<meta name="app-version" content="proanagnosi-v17">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Προανάγνωση · ΣΥΝΟΙΔΑ</title>
 <meta name="theme-color" content="#8DC63F">
@@ -858,6 +858,8 @@ body:has(#screen-home:not([hidden])) { background: var(--paper) url("data:image/
   .bar-logo { height: 66px; }
   .top-bar .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .top-bar .back-btn, .top-bar .settings-btn { width: 54px; padding: 6px; }
+  /* Κουμπί χωρίς λεζάντα = κύκλος: μικρότερο πέταλο, για να χωρά και η μύτη του μέσα */
+  .top-bar .back-btn .icon, .top-bar .settings-btn .icon { width: 36px; height: 36px; padding: 8px; position: relative; left: -1px; top: -1px; }
   .top-bar .new-word-btn { padding: 6px 18px 6px 6px; }
 }
 @media (min-width: 601px) and (max-height: 780px) {
@@ -878,6 +880,8 @@ body:has(#screen-home:not([hidden])) { background: var(--paper) url("data:image/
   .top-start { flex-wrap: nowrap; }
   .top-bar .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .top-bar .back-btn, .top-bar .settings-btn { width: 54px; padding: 6px; }
+  /* Κουμπί χωρίς λεζάντα = κύκλος: μικρότερο πέταλο, για να χωρά και η μύτη του μέσα */
+  .top-bar .back-btn .icon, .top-bar .settings-btn .icon { width: 36px; height: 36px; padding: 8px; position: relative; left: -1px; top: -1px; }
   .top-bar .new-word-btn { padding: 6px 16px 6px 6px; }
   .top-bar h2 { font-size: 16px; font-weight: 600; text-wrap: balance; margin-top: 4px; }
   .word-actions .status-line { height: 24px; }
